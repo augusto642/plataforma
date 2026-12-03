@@ -41,7 +41,7 @@ echo "==> Instalando a distribuicao oficial (modo unattended)"
 # pos-instalacao de desktop (update-desktop-database) pode falhar em
 # imagens slim — e irrelevante para o console headless. O que vale e
 # a arvore instalada existir; conferida logo abaixo, com falha dura.
-"$INSTALLER" --mode unattended --prefix "$WORK/portugol-studio" || true
+"$INSTALLER" --mode unattended || true
 STUDIO_DIR="$WORK/portugol-studio"
 if [ ! -f "$STUDIO_DIR/aplicacao/portugol-console.jar" ] && [ -f /usr/local/portugol-studio/aplicacao/portugol-console.jar ]; then
     STUDIO_DIR="/usr/local/portugol-studio"

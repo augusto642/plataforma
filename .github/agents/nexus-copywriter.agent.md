@@ -47,7 +47,7 @@ accents. Sound like a helpful programming mentor, not an agency pitch.
 - Keep the first action easy to find on a phone. Do not let longer headlines,
   wrapping buttons, or helper text push execution controls farther down.
 - Update directly dependent documentation and user-facing references when
-  renaming a control. Use existing checks for the affected artifact.
+  renaming a control. Verify affected artifacts with `pnpm --filter @plataforma/web test` and `pnpm --filter @plataforma/web build`.
 
 ## Completion
 

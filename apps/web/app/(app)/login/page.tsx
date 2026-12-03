@@ -1,11 +1,15 @@
 'use client';
 
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import AuthView from '../../components/AuthView';
 
 export default function LoginPage() {
   const router = useRouter();
+
+  useEffect(() => {
+    router.prefetch('/dashboard');
+  }, [router]);
 
   const handleAuth = (user: { id: string; name: string; email: string; role: string }) => {
     // Sessão já hidratada pelo AuthContext via cookie httpOnly + /users/me;

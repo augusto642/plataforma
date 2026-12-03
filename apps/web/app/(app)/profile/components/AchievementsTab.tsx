@@ -21,76 +21,73 @@ export function AchievementsTab({ badges }: AchievementsTabProps) {
   });
 
   const unlockedCount = badges.filter((b) => b.isUnlocked).length;
+  const pct = badges.length > 0 ? Math.round((unlockedCount / badges.length) * 100) : 0;
 
   return (
-    <div>
+    <div className="space-y-6">
       {/* HEADER DA ABA DE CONQUISTAS */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '16px',
-          marginBottom: '20px'
-        }}
-      >
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <span
-              style={{
-                background: 'rgba(255, 161, 22, 0.15)',
-                border: '1px solid #FFA116',
-                color: '#FFA116',
-                padding: '2px 8px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontWeight: 800,
-                letterSpacing: '0.5px'
-              }}
-            >
-              GAMIFICAÇÃO DE ELITE
+          <div className="mb-1.5 flex items-center gap-2.5">
+            <span className="rounded-md border border-[#FFA116]/40 bg-[#FFA116]/10 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#FFA116]">
+              CONQUISTAS VERIFICADAS
             </span>
-            <span style={{ fontSize: '13px', color: '#94A3B8' }}>
-              • {unlockedCount} de {badges.length} Desbloqueadas ({Math.round((unlockedCount / badges.length) * 100)}%)
+            <span className="font-mono text-xs text-[#94A3B8]">
+              {unlockedCount} de {badges.length} desbloqueadas ({pct}%)
             </span>
           </div>
-          <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#FFF', margin: 0, letterSpacing: '-0.3px' }}>
-            Insígnias &amp; Conquistas Gamificadas
+          <h2 className="text-xl font-bold tracking-tight text-white">
+            Insígnias &amp; Marcos de Engenharia
           </h2>
-          <p style={{ fontSize: '13px', color: '#94A3B8', margin: '4px 0 0 0' }}>
-            Cada badge representa um marco de dedicação, superação de desafios Hard e consistência na plataforma.
+          <p className="mt-1 text-xs text-[#94A3B8]">
+            Cada badge registra um marco de consistência, superação de desafios Hard e domínio técnico.
           </p>
         </div>
 
-        {/* FILTROS DE RARIDADE */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        {/* FILTROS */}
+        <div className="flex flex-wrap items-center gap-2">
           {(['all', 'legendary', 'epic', 'rare'] as const).map((tier) => {
             const isActive = tierFilter === tier;
             const label =
               tier === 'all'
-                ? 'Todas as Raridades'
+                ? 'Todas'
                 : tier === 'legendary'
-                ? '👑 Lendárias'
-                : tier === 'epic'
-                ? '⚡ Épicas'
-                : '🛡️ Raras';
+                  ? 'Lendárias'
+                  : tier === 'epic'
+                    ? 'Épicas'
+                    : 'Raras';
 
             return (
               <button
                 key={tier}
+                type="button"
                 onClick={() => setTierFilter(tier)}
-                style={{
-                  background: isActive ? 'rgba(130, 87, 229, 0.2)' : '#16161D',
-                  border: `1px solid ${isActive ? '#8257E5' : '#262630'}`,
-                  color: isActive ? '#FFF' : '#A1A1AA',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  padding: '6px 14px',
-                  borderRadius: '9999px',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s'
-                }}
+                className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-medium transition-colors cursor-pointer ${
+                  isActive
+                    ? 'border-[#8257E5] bg-[#8257E5]/20 text-white'
+                    : 'border-[#16203A] bg-[#0B1021] text-[#94A3B8] hover:border-[#334155] hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+
+          <div className="h-4 w-px bg-[#16203A] mx-1 hidden sm:block" />
+
+          {(['all', 'unlocked', 'locked'] as const).map((st) => {
+            const isActive = statusFilter === st;
+            const label = st === 'all' ? 'Todos Status' : st === 'unlocked' ? 'Desbloqueadas' : 'Em Progresso';
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-medium transition-colors cursor-pointer ${
+                  isActive
+                    ? 'border-[#00E5FF]/60 bg-[#00E5FF]/15 text-[#00E5FF]'
+                    : 'border-[#16203A] bg-[#0B1021] text-[#94A3B8] hover:border-[#334155] hover:text-white'
+                }`}
               >
                 {label}
               </button>
@@ -100,111 +97,71 @@ export function AchievementsTab({ badges }: AchievementsTabProps) {
       </div>
 
       {/* GRID DE BADGES */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-          gap: '16px'
-        }}
-      >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {filteredBadges.map((badge) => {
           const isLegendary = badge.tier === 'legendary';
           const isEpic = badge.tier === 'epic';
 
+          const borderClass = !badge.isUnlocked
+            ? 'border-[#16203A] opacity-60 grayscale'
+            : isLegendary
+              ? 'border-[#FFA116]/40 hover:border-[#FFA116]/70'
+              : isEpic
+                ? 'border-[#8257E5]/40 hover:border-[#8257E5]/70'
+                : 'border-[#00E5FF]/40 hover:border-[#00E5FF]/70';
+
+          const iconWrapClass = !badge.isUnlocked
+            ? 'border-[#16203A] bg-[#070A12]'
+            : isLegendary
+              ? 'border-[#FFA116]/40 bg-[#FFA116]/10'
+              : isEpic
+                ? 'border-[#8257E5]/40 bg-[#8257E5]/15'
+                : 'border-[#00E5FF]/40 bg-[#00E5FF]/10';
+
+          const tierTextClass = !badge.isUnlocked
+            ? 'text-[#64748B]'
+            : isLegendary
+              ? 'text-[#FFA116]'
+              : isEpic
+                ? 'text-[#C4B5FD]'
+                : 'text-[#00E5FF]';
+
           return (
             <div
               key={badge.id}
-              style={{
-                background: '#101015',
-                border: `1px solid ${
-                  badge.isUnlocked
-                    ? isLegendary
-                      ? 'rgba(255, 161, 22, 0.4)'
-                      : isEpic
-                      ? 'rgba(130, 87, 229, 0.4)'
-                      : 'rgba(0, 229, 255, 0.4)'
-                    : '#262630'
-                }`,
-                borderRadius: '16px',
-                padding: '20px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '16px',
-                opacity: badge.isUnlocked ? 1 : 0.55,
-                filter: badge.isUnlocked ? 'none' : 'grayscale(0.85)',
-                transition: 'transform 0.2s, border-color 0.2s',
-                boxShadow: badge.isUnlocked ? '0 4px 16px rgba(0,0,0,0.5)' : 'none'
-              }}
+              className={`flex items-center gap-4 rounded-2xl border bg-[#0B1021] p-5 transition-all ${borderClass}`}
             >
               <div
-                style={{
-                  width: '56px',
-                  height: '56px',
-                  borderRadius: '16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '26px',
-                  flexShrink: 0,
-                  background: badge.isUnlocked
-                    ? isLegendary
-                      ? 'rgba(255, 161, 22, 0.15)'
-                      : 'rgba(130, 87, 229, 0.2)'
-                    : '#1F1F28',
-                  border: `1px solid ${
-                    badge.isUnlocked
-                      ? isLegendary
-                        ? 'rgba(255, 161, 22, 0.5)'
-                        : 'rgba(130, 87, 229, 0.5)'
-                      : '#262630'
-                  }`,
-                  boxShadow: badge.isUnlocked
-                    ? isLegendary
-                      ? '0 0 18px rgba(255, 161, 22, 0.35)'
-                      : '0 0 18px rgba(130, 87, 229, 0.35)'
-                    : 'none'
-                }}
+                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border text-2xl ${iconWrapClass}`}
               >
                 {badge.icon}
               </div>
 
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                  <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#FFF', margin: '0 0 2px 0' }}>
-                    {badge.name}
-                  </h4>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="truncate text-sm font-bold text-white">{badge.name}</h4>
                   {badge.isUnlocked && (
-                    <span style={{ fontSize: '12px', color: '#04D361' }} title="Desbloqueada">
-                      ✓
+                    <span
+                      title="Desbloqueada"
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#04D361]/15 text-[#04D361]"
+                    >
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
                     </span>
                   )}
                 </div>
-                <p style={{ fontSize: '12px', color: '#94A3B8', lineHeight: 1.4, margin: '2px 0 6px 0' }}>
-                  {badge.description}
-                </p>
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 800,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
-                    display: 'inline-block',
-                    color: badge.isUnlocked
-                      ? isLegendary
-                        ? '#FFA116'
-                        : isEpic
-                        ? '#A379FF'
-                        : '#00E5FF'
-                      : '#71717A'
-                  }}
-                >
+
+                <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">{badge.description}</p>
+
+                <span className={`mt-2 inline-block font-mono text-[10px] font-bold uppercase tracking-wider ${tierTextClass}`}>
                   {badge.isUnlocked
                     ? isLegendary
-                      ? '★ Tier Lendário'
+                      ? 'Tier Lendário'
                       : isEpic
-                      ? '⚡ Tier Épico'
-                      : '🛡️ Tier Raro'
-                    : `🔒 Em Progresso (${badge.progressText})`}
+                        ? 'Tier Épico'
+                        : 'Tier Raro'
+                    : `Em progresso (${badge.progressText || '0%'})`}
                 </span>
               </div>
             </div>

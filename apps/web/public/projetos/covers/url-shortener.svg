@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="210" viewBox="0 0 600 210" fill="none">
+  <defs>
+    <linearGradient id="bg-p2" x1="0" y1="0" x2="600" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="100%" stop-color="#141126"/>
+    </linearGradient>
+    <radialGradient id="glow-p2" cx="0.25" cy="0.3" r="0.6">
+      <stop offset="0%" stop-color="#8257E5" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#8257E5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#bg-p2)"/>
+  <rect width="600" height="210" fill="url(#glow-p2)"/>
+  <rect x="28" y="24" width="544" height="162" rx="12" fill="#0C111D" stroke="#22293F"/>
+  <text x="48" y="54" fill="#C4B5FD" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">POST /api/links  →  302 Redirect</text>
+  <rect x="48" y="72" width="150" height="68" rx="8" fill="#090C14" stroke="#8257E5" stroke-opacity="0.6"/>
+  <text x="123" y="99" text-anchor="middle" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">Validação URL</text>
+  <text x="123" y="119" text-anchor="middle" fill="#94A3B8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">slug: nx7k2</text>
+  <path d="M198 106H226" stroke="#8257E5" stroke-width="2"/>
+  <rect x="226" y="72" width="150" height="68" rx="8" fill="#090C14" stroke="#38BDF8" stroke-opacity="0.6"/>
+  <text x="301" y="99" text-anchor="middle" fill="#7DD3FC" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">PostgreSQL</text>
+  <text x="301" y="119" text-anchor="middle" fill="#94A3B8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">UNIQUE(slug)</text>
+  <path d="M376 106H404" stroke="#04D361" stroke-width="2"/>
+  <rect x="404" y="72" width="148" height="68" rx="8" fill="#0B2218" stroke="#04D361" stroke-opacity="0.6"/>
+  <text x="478" y="99" text-anchor="middle" fill="#04D361" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">Rate Limit</text>
+  <text x="478" y="119" text-anchor="middle" fill="#CBD5E1" font-family="JetBrains Mono, Consolas, monospace" font-size="11">60 req/min</text>
+  <text x="48" y="166" fill="#94A3B8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">Repositório: gitea/alexandre/url-shortener</text>
+</svg>

@@ -40,10 +40,10 @@ approved product goals into small, clear, verifiable deliveries.
 
 - Implement when the assignment requests implementation; otherwise refine the
   requested decision or backlog without making unrelated code changes.
-- Preserve behavior, data contracts, approved brand identity, keyboard access,
+- Preserve behavior, `@plataforma/contracts` data contracts, approved brand identity, keyboard access,
   and the tested first action on mobile.
 - Keep operational planning in the session unless the user requests durable
   backlog documents. Update directly related documentation when behavior
   changes; do not create a collection of unrequested planning files.
-- Report delivered and blocked acceptance criteria separately. Do not mark a
+- Verify deliveries with real checks (`pnpm --filter @plataforma/api test`, `pnpm --filter @plataforma/web test`, `pnpm build`) and report delivered vs. blocked acceptance criteria separately. Do not mark a
   requirement done merely because code was written or a build passed.

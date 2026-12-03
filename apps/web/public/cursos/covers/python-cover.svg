@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" width="600" height="210">
+  <defs>
+    <linearGradient id="pybg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D111C"/>
+      <stop offset="100%" stop-color="#070A12"/>
+    </linearGradient>
+    <radialGradient id="pyglow" cx="18%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#3776AB" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#3776AB" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#pybg)"/>
+  <rect width="600" height="210" fill="url(#pyglow)"/>
+  <rect x="28" y="42" width="112" height="112" rx="18" fill="#161B2E" stroke="#3776AB" stroke-width="2"/>
+  <path d="M84 62c-16 0-15 7-15 7v8h16v3H63s-11-1-11 16 10 17 10 17h6v-8s0-10 10-10h15s9 0 9-9V71s1-9-18-9zm-8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z" fill="#3776AB"/>
+  <path d="M84 134c16 0 15-7 15-7v-8H83v-3h22s11 1 11-16-10-17-10-17h-6v8s0 10-10 10H75s-9 0-9 9v15s-1 9 18 9zm8-5a3 3 0 1 1 0-6 3 3 0 0 1 0 6z" fill="#FFD43B"/>
+  <rect x="166" y="34" width="406" height="130" rx="12" fill="#090C14" stroke="#22293F" stroke-width="1.5"/>
+  <circle cx="186" cy="52" r="4.5" fill="#F75A68"/>
+  <circle cx="200" cy="52" r="4.5" fill="#FFA116"/>
+  <circle cx="214" cy="52" r="4.5" fill="#04D361"/>
+  <text x="232" y="56" font-family="ui-monospace, monospace" font-size="12" fill="#94A3B8">estruturas.py</text>
+  <text x="184" y="88" font-family="ui-monospace, monospace" font-size="14" fill="#C4B5FD">def <tspan fill="#38BDF8">tem_duplicado</tspan><tspan fill="#94A3B8">(ids):</tspan></text>
+  <text x="198" y="112" font-family="ui-monospace, monospace" font-size="14" fill="#F4F4F5">vistos = <tspan fill="#FFD43B">set</tspan><tspan fill="#94A3B8">()</tspan></text>
+  <text x="198" y="136" font-family="ui-monospace, monospace" font-size="14" fill="#C4B5FD">return <tspan fill="#04D361">len(vistos) != len(ids)</tspan></text>
+</svg>

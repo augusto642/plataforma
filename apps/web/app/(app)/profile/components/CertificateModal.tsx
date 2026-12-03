@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { DigitalCertificate } from '../types';
 
 interface CertificateModalProps {
@@ -11,10 +11,22 @@ interface CertificateModalProps {
 }
 
 export function CertificateModal({ certificate, studentName, onClose, onDownload }: CertificateModalProps) {
+  useEffect(() => {
+    if (!certificate) return;
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [certificate, onClose]);
+
   if (!certificate) return null;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="certificate-modal-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -44,6 +56,8 @@ export function CertificateModal({ certificate, studentName, onClose, onDownload
         }}
       >
         <button
+          type="button"
+          aria-label="Fechar modal de certificado"
           onClick={onClose}
           style={{
             position: 'absolute',
@@ -115,7 +129,8 @@ export function CertificateModal({ certificate, studentName, onClose, onDownload
             <strong style={{ letterSpacing: '1px', fontSize: '15px', color: '#FFF' }}>NEXUS CODE ACADEMY</strong>
           </div>
 
-          <div
+          <h2
+            id="certificate-modal-title"
             style={{
               fontSize: '24px',
               fontWeight: 800,
@@ -126,7 +141,7 @@ export function CertificateModal({ certificate, studentName, onClose, onDownload
             }}
           >
             Certificado de Excelência Técnica
-          </div>
+          </h2>
 
           <div style={{ fontSize: '13px', color: '#A1A1AA', marginBottom: '20px' }}>
             Certificamos solenemente que o engenheiro de software
@@ -210,6 +225,7 @@ export function CertificateModal({ certificate, studentName, onClose, onDownload
 
         <div style={{ padding: '0 24px 24px 24px', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
           <button
+            type="button"
             onClick={onClose}
             style={{
               background: '#16161D',
@@ -225,6 +241,7 @@ export function CertificateModal({ certificate, studentName, onClose, onDownload
             Fechar
           </button>
           <button
+            type="button"
             onClick={onDownload}
             style={{
               background: 'linear-gradient(135deg, #8257E5, #632cd6)',

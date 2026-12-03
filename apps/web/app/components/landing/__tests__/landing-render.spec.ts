@@ -1,11 +1,7 @@
 import React from 'react';
 import { renderToPipeableStream } from 'react-dom/server';
 import { PassThrough } from 'node:stream';
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../PlatformStatsSection', () => ({
-  PlatformStatsSection: () => React.createElement('div', { id: 'platform-stats-mock' }),
-}));
+import { describe, expect, it } from 'vitest';
 
 import HomePage from '../../../(public)/page';
 
@@ -28,27 +24,23 @@ async function renderHtml(element: React.ReactElement): Promise<string> {
   });
 }
 
-function countOccurrences(html: string, needle: string): number {
-  return html.split(needle).length - 1;
-}
-
 function stripReactComments(html: string): string {
   return html.replace(/<!--[\s\S]*?-->/g, '');
 }
 
-describe('landing — renderização fiel ao design Stitch', () => {
-  it('aviso de cobrança aparece 1× no card Pro, junto ao CTA', async () => {
-    const html = await renderHtml(React.createElement(HomePage));
-    expect(
-      countOccurrences(html, 'Checkout em modo de testes — nenhuma cobrança real é feita.'),
-    ).toBe(1);
-  });
-
+describe('landing — página inicial de produção', () => {
   it('skip link é o PRIMEIRO link da página e o <main> tem o id dele', async () => {
     const html = await renderHtml(React.createElement(HomePage));
     const firstAnchor = html.indexOf('<a ');
-    expect(html.slice(firstAnchor, firstAnchor + 60)).toContain('href="#main-content"');
+    expect(html.slice(firstAnchor, firstAnchor + 80)).toContain('href="#main-content"');
     expect(html).toContain('<main id="main-content"');
+  });
+
+  it('não exibe avisos de protótipo em produção', async () => {
+    const html = await renderHtml(React.createElement(HomePage));
+    expect(html).not.toContain('Protótipo para revisão');
+    expect(html).not.toContain('Protótipo para aprovação');
+    expect(html).not.toContain('Voltar para a página atual');
   });
 
   it('JSON-LD: 2 blocos (Organization e Product do Pro); Offer com PreOrder e sem AggregateRating', async () => {
@@ -64,113 +56,54 @@ describe('landing — renderização fiel ao design Stitch', () => {
     expect(all).not.toContain('AggregateRating');
   });
 
-  it('seção de planos com cards Iniciante, Pro e Carreira e links reais', async () => {
+  it('hero: H1, CTAs, vitrine ciclo-de-pratica.js e navegação principal', async () => {
     const html = await renderHtml(React.createElement(HomePage));
-    expect(html).toContain('Escolha seu plano e comece hoje');
+    expect(html).toContain('Aprenda lógica escrevendo código,');
+    expect(html).toContain('não copiando tutorial.');
+    expect(html).toContain('Testar desafio agora');
     expect(html).toContain('Criar conta grátis');
-    expect(html).toContain('Assinar Pro por R$ 39,90');
-    expect(html).toContain('Garantir Plano Carreira');
-    expect(html).toContain('Preço a definir');
-    expect(html).toContain('href="/register"');
-    expect(html).toContain('href="/checkout/pro"');
-    expect(html).toContain('href="/contato"');
+    expect(html).toContain('ciclo-de-pratica.js');
+    expect(html).toContain('href="#sandbox-preview"');
+    expect(html).toContain('href="#por-dentro"');
+    expect(html).toContain('href="#tutoria-socratica"');
+    expect(html).toContain('href="#torre-guia"');
+    expect(html).toContain('href="#planos"');
+    expect(html).toContain('href="#duvidas"');
   });
 
-  it('hero Stitch: H1, prova social e card do editor em 2 colunas com Tutora de IA', async () => {
-    const html = await renderHtml(React.createElement(HomePage));
-    expect(html).toContain('Aprenda a programar de verdade,');
-    expect(html).toContain('jogando.');
-    expect(html).toContain('Do zero absoluto até o nível pleno');
-    expect(html).toContain('Ver prévia do jogo');
-    expect(html).toContain('Linguagens no sandbox');
-    expect(html).toContain('Prática no browser');
-    expect(html).toContain('Instalação local');
-    expect(html).toContain('fase-03_desafio-arrays.js');
-    expect(html).toContain('+150 XP em jogo');
-    expect(html).toContain('Nível 03');
-    expect(html).toContain('execução: 38ms');
-    expect(html).toContain('Testes unitários: 3/3 aprovados');
-    expect(html).toContain('DESAFIO VENCIDO!');
-    expect(html).toContain('Tutora de IA');
-    expect(html).toContain('ao vivo');
-    expect(html).toContain('780 / 1.000 XP');
-    expect(html).toContain('Avançar no Mapa');
-  });
-
-  it('seção "Como funciona" com os 3 passos exatos do Stitch', async () => {
-    const html = await renderHtml(React.createElement(HomePage));
-    expect(html).toContain('id="como-funciona"');
-    expect(html).toContain('Sua trilha, sugerida pela IA');
-    expect(html).toContain(
-      'Escolha entre as trilhas Iniciante, Júnior e Pleno, cada uma com conteúdo progressivo, projetos práticos e desafios em formato de jogo.',
-    );
-    expect(html).toContain('Aprenda jogando');
-    expect(html).toContain('XP, streaks e ranking semanal');
-    expect(html).toContain('Conquiste a vaga');
-    expect(html).toContain(
-      'Com projetos concretos no portfólio, treino no simulador de entrevista e seu certificado verificado, você se conecta a empresas no Talent Match.',
-    );
-  });
-
-  it('estrutura dos 7 blocos Stitch em ordem com 6 H2s', async () => {
+  it('estrutura das 8 seções em ordem cronológica com H2s e rodapé de produção', async () => {
     const html = await renderHtml(React.createElement(HomePage));
     const ids = [
-      'id="hero"',
-      'id="como-funciona"',
-      'id="trilhas"',
-      'id="o-jogo"',
-      'id="recursos"',
+      'id="topo"',
+      'id="sandbox-preview"',
+      'id="por-dentro"',
+      'id="tutoria-socratica"',
+      'id="torre-guia"',
       'id="planos"',
+      'id="duvidas"',
+      'id="conta-gratuita"',
     ];
     const positions = ids.map((id) => html.indexOf(id));
     positions.forEach((pos) => expect(pos).toBeGreaterThan(-1));
-    for (let i = 1; i < positions.length; i++) {
+    for (let i = 1; i < positions.length; i += 1) {
       expect(positions[i]).toBeGreaterThan(positions[i - 1]);
     }
-    expect(html).toContain('Pronto para escrever seu primeiro código hoje?');
-    expect((html.match(/<h2/g) ?? []).length).toBeGreaterThanOrEqual(6);
+    expect((html.match(/<h2/g) ?? []).length).toBeGreaterThanOrEqual(7);
+    expect(html).toContain('© 2026 Nexus Code · Aprenda programação na prática.');
   });
 
-  it('nav Stitch: Como funciona, Cursos avulsos, O jogo (XP), Tutora de IA, Planos', async () => {
+  it('seções interativas: 3 desafios, plataforma real, Lumi 3 níveis, Torre 30 casas e planos honestos', async () => {
     const html = await renderHtml(React.createElement(HomePage));
-    expect(html).toContain('href="#como-funciona"');
-    expect(html).toContain('href="/courses"');
-    expect(html).toContain('Cursos avulsos');
-    expect(html).toContain('href="#o-jogo"');
-    expect(html).toContain('O jogo');
-    expect(html).toContain('>XP<');
-    expect(html).toContain('href="#recursos"');
-    expect(html).toContain('Tutora de IA');
-    expect(html).toContain('href="#planos"');
-  });
-
-  it('RPG Stitch: mapa da trilha com fases 01-04, ranking Liga Prata, Streak e Badges', async () => {
-    const html = await renderHtml(React.createElement(HomePage));
-    expect(html).toContain('Mapa da Trilha: Reino dos Algoritmos');
-    expect(html).toContain('2/4 Concluídos');
-    expect(html).toContain('01. O Desafio das Variáveis Mágicas');
-    expect(html).toContain('03. O Guardião dos Loops e Arrays');
-    expect(html).toContain('04. Recursão e Árvores de Decisão');
-    expect(html).toContain('Liga Prata #2');
-    expect(html).toContain('Lucas F.');
-    expect(html).toContain('4.820 XP');
-    expect(html).toContain('14 Dias');
-    expect(html).toContain('12 Conquistas');
-  });
-
-  it('recursos Stitch: Tutora, Revisão Clean Code Score, Simulador e Certificado', async () => {
-    const html = await renderHtml(React.createElement(HomePage));
-    expect(html).toContain('Exemplo de mentoria:');
-    expect(html).toContain('✓ Clean Code Score: 96/100');
-    expect(html).toContain('Simulações de Live Coding &amp; Perguntas Comportamentais');
-    expect(html).toContain('Perfil com portfólio de desafios validados');
-  });
-
-  it('rodapé Stitch: marca, 5 links e copyright', async () => {
-    const html = await renderHtml(React.createElement(HomePage));
-    expect(html).toContain('Gamificação');
-    expect(html).toContain('Tutora de IA');
-    expect(html).toContain('Planos &amp; Preços');
-    expect(html).toContain('© 2026 Nexus Code. Aprenda a programar de verdade, jogando.');
+    expect(html).toContain('Devolva o dobro');
+    expect(html).toContain('Minutos em segundos');
+    expect(html).toContain('Maior de idade');
+    expect(html).toContain('/nexus-home/ide-produto.png');
+    expect(html).toContain('Tutora Lumi na Nexus Code');
+    expect(html).toContain('A TRILHA DA TORRE');
+    expect(html).toContain('data-square="30"');
+    expect(html).toContain('R$');
+    expect(html).toContain('39,90');
+    expect(html).toContain('Preço a definir');
+    expect(html).toContain('Cobrança ainda não ativada');
   });
 });

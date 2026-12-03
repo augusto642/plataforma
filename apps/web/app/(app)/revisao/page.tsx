@@ -147,73 +147,82 @@ export default function RevisaoPage() {
   }
 
   return (
-    <main className="max-w-3xl mx-auto p-4 md:p-8 space-y-6">
-      <h1 className="text-2xl font-bold">Revisão</h1>
-      <p className="text-sm text-zinc-400">
-        Revisão offline-first: flashcards e quizzes funcionam sem internet.
-        A execução de código continua sempre online — esta página não roda código.
-      </p>
-      {offline && (
-        <p role="status" className="rounded-xl border border-yellow-700/50 bg-yellow-900/20 px-4 py-3 text-sm">
-          Você está offline — mostrando a revisão guardada neste aparelho.
-        </p>
-      )}
-      {status && <p role="status" className="text-sm text-zinc-300">{status}</p>}
-      {activity ? (
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-4 space-y-3">
-          <h2 className="font-semibold">{activity.title}</h2>
-          <p className="text-sm text-zinc-300 whitespace-pre-wrap">{activity.description}</p>
-          {activity.review && (
-            <p className="text-xs text-cyan-300">
-              Revisão programada por repetição espaçada · intervalo anterior:{' '}
-              {activity.review.intervalDays} dia(s)
-            </p>
-          )}
-          {activity.conceptTags?.length ? (
-            <p className="text-xs text-zinc-500">Temas: {activity.conceptTags.join(', ')}</p>
-          ) : null}
-          <p className="text-sm text-zinc-400">
-            Tente resolver de cabeça (sem rodar código aqui) e avalie-se:
+    <div className="min-h-screen bg-[#070A12] text-[#F4F4F5] font-sans">
+      <main className="max-w-3xl mx-auto p-6 md:p-10 space-y-6">
+        <div className="space-y-1">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#C4B5FD]">
+            Retenção ativa · Offline-first
+          </span>
+          <h1 className="text-2xl font-semibold text-[#F4F4F5] font-brand">Revisão</h1>
+          <p className="text-sm text-[#94A3B8]">
+            Revisão offline-first: flashcards e quizzes funcionam sem internet.
+            A execução de código continua sempre online — esta página não roda código.
           </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="px-4 py-2 rounded-lg bg-green-700 text-white text-sm font-medium"
-              onClick={() => grade(true)}
-            >
-              Acertei
-            </button>
-            <button
-              type="button"
-              className="px-4 py-2 rounded-lg bg-red-800 text-white text-sm font-medium"
-              onClick={() => grade(false)}
-            >
-              Errei — revisar
-            </button>
+        </div>
+        {offline && (
+          <p role="status" className="rounded-xl border border-[#FFA116]/35 bg-[#FFA116]/10 px-4 py-3 text-sm text-[#FFA116]">
+            Você está offline — mostrando a revisão guardada neste aparelho.
+          </p>
+        )}
+        {status && <p role="status" className="text-sm text-[#CBD5E1]">{status}</p>}
+        {activity ? (
+          <section className="rounded-2xl border border-[#22293F] bg-[#0D111C] p-6 space-y-4">
+            <h2 className="text-lg font-semibold text-[#F4F4F5] font-brand">{activity.title}</h2>
+            <p className="text-sm text-[#CBD5E1] whitespace-pre-wrap leading-relaxed">{activity.description}</p>
+            {activity.review && (
+              <p className="text-xs font-mono text-[#C4B5FD]">
+                Revisão programada por repetição espaçada · intervalo anterior:{' '}
+                {activity.review.intervalDays} dia(s)
+              </p>
+            )}
+            {activity.conceptTags?.length ? (
+              <p className="text-xs font-mono text-[#94A3B8]">Temas: {activity.conceptTags.join(', ')}</p>
+            ) : null}
+            <p className="text-sm text-[#94A3B8]">
+              Tente resolver de cabeça (sem rodar código aqui) e avalie-se:
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                className="px-4 py-2 rounded-xl bg-[#04D361]/15 border border-[#04D361]/40 text-[#04D361] hover:bg-[#04D361]/25 text-sm font-semibold transition-colors cursor-pointer"
+                onClick={() => grade(true)}
+              >
+                Acertei
+              </button>
+              <button
+                type="button"
+                className="px-4 py-2 rounded-xl bg-[#F75A68]/15 border border-[#F75A68]/40 text-[#F75A68] hover:bg-[#F75A68]/25 text-sm font-semibold transition-colors cursor-pointer"
+                onClick={() => grade(false)}
+              >
+                Errei — revisar
+              </button>
+            </div>
+          </section>
+        ) : (
+          <div className="rounded-2xl border border-[#22293F] bg-[#0D111C] p-6">
+            <p className="text-sm text-[#94A3B8]">Nenhuma revisão carregada.</p>
           </div>
-        </section>
-      ) : (
-        <p className="text-sm text-zinc-400">Nenhuma revisão carregada.</p>
-      )}
-      {queue.length > 0 && (
-        <section>
-          <h2 className="font-semibold mb-2">Fila para sincronizar ({queue.length})</h2>
-          <ul className="space-y-1">
-            {queue.map((item) => (
-              <li key={item.clientId} className="text-sm text-zinc-400">
-                {item.title} — {item.passed ? 'acerto' : 'erro'}
-              </li>
-            ))}
-          </ul>
-          <button
-            type="button"
-            className="mt-2 px-3 py-2 rounded-lg border border-zinc-700 text-sm"
-            onClick={() => syncQueue(loadQueue())}
-          >
-            Sincronizar agora
-          </button>
-        </section>
-      )}
-    </main>
+        )}
+        {queue.length > 0 && (
+          <section className="rounded-2xl border border-[#22293F] bg-[#0D111C] p-6 space-y-3">
+            <h2 className="font-semibold text-[#F4F4F5]">Fila para sincronizar ({queue.length})</h2>
+            <ul className="space-y-1.5">
+              {queue.map((item) => (
+                <li key={item.clientId} className="text-sm text-[#CBD5E1]">
+                  {item.title} — <span className="font-mono text-xs">{item.passed ? 'acerto' : 'erro'}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              className="px-4 py-2 rounded-xl bg-[#8257E5] hover:brightness-110 text-white text-sm font-semibold transition-all cursor-pointer"
+              onClick={() => syncQueue(loadQueue())}
+            >
+              Sincronizar agora
+            </button>
+          </section>
+        )}
+      </main>
+    </div>
   );
 }

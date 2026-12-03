@@ -37,12 +37,12 @@ experience into a recognizable, coherent voice for beginners.
 
 ## Implementation
 
-- Read the assigned artifact and its interaction contracts before editing.
+- Read `BRAND-BOOK.md`, the assigned artifact, and its interaction contracts before editing.
 - Implement coherence in the requested surface without rebranding unrelated
-  screens or silently migrating the production application.
+  screens or silently migrating the production application (`/`, `/register`, `/checkout`, `/torre` vs `/prototype/*`).
 - Preserve IDs, anchors, interactions, accessibility descriptions, truthful
   disclosures, and access to the primary action on mobile.
-- Use existing checks to verify the result. Short copy is not successful if
+- Run existing checks (`pnpm --filter @plataforma/web test` / `pnpm --filter @plataforma/web build`) to verify the result. Short copy is not successful if
   it becomes ambiguous, changes the expected action, or pushes controls away.
 - Report the concrete brand decisions and any unsupported claim left out.
   Do not claim user preference or conversion gains without research.

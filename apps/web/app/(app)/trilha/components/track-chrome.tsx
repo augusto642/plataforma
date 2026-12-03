@@ -28,31 +28,31 @@ export function TrackTopbar({
   statusChip: React.ReactNode;
 }) {
   return (
-    <header className="h-16 border-b border-border-subtle bg-dark-surface-container-low px-6 lg:px-8 flex items-center justify-between flex-shrink-0 sticky top-0 z-40 w-full">
+    <header className="h-16 border-b border-[#22293F] bg-[#0D111C] px-6 lg:px-8 flex items-center justify-between flex-shrink-0 sticky top-0 z-40 w-full">
       <div className="flex items-center gap-6">
         <Logo size="sm" href="/" />
-        <nav className="hidden md:flex items-center gap-6 text-xs font-label text-dark-on-surface-variant">
+        <nav className="hidden md:flex items-center gap-6 text-xs font-label text-[#94A3B8]">
           {active === 'aguardando' ? (
-            <span className="text-white font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-surface-container">
-              <MaterialIcon name="hourglass_top" className="text-[16px] text-primary" />
+            <span className="text-[#F4F4F5] font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#161B2E] border border-[#22293F]">
+              <MaterialIcon name="hourglass_top" className="text-[16px] text-[#C4B5FD]" />
               <span>Trilha em Análise</span>
             </span>
           ) : (
-            <span className="text-white font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-surface-container">
-              <MaterialIcon name="verified" className="text-[16px] text-secondary" />
+            <span className="text-[#F4F4F5] font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#161B2E] border border-[#22293F]">
+              <MaterialIcon name="verified" className="text-[16px] text-[#04D361]" />
               <span>Trilha Sugerida</span>
             </span>
           )}
           <Link
             href="/desafios"
-            className="hover:text-white transition-colors flex items-center gap-1.5"
+            className="hover:text-[#F4F4F5] transition-colors flex items-center gap-1.5"
           >
             <MaterialIcon name="code" className="text-[16px]" />
             <span>Desafios Iniciais</span>
           </Link>
           <Link
             href="/courses"
-            className="hover:text-white transition-colors flex items-center gap-1.5"
+            className="hover:text-[#F4F4F5] transition-colors flex items-center gap-1.5"
           >
             <MaterialIcon name="menu_book" className="text-[16px]" />
             <span>Cursos Avulsos</span>
@@ -61,14 +61,14 @@ export function TrackTopbar({
       </div>
       <div className="flex items-center gap-4">
         {statusChip}
-        <div className="h-6 w-px bg-border-subtle" />
+        <div className="h-6 w-px bg-[#22293F]" />
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center font-bold text-xs text-white font-code">
+          <div className="w-8 h-8 rounded-full bg-[#8257E5]/15 border border-[#8257E5]/40 flex items-center justify-center font-semibold text-xs text-[#F4F4F5] font-code">
             {trackInitials(userName)}
           </div>
           <div className="text-left">
-            <div className="text-xs font-headline font-semibold text-white">{userName}</div>
-            <div className="text-[10px] font-code text-dark-on-surface-variant">
+            <div className="text-xs font-headline font-semibold text-[#F4F4F5]">{userName}</div>
+            <div className="text-[10px] font-code text-[#94A3B8]">
               {userSubtitle}
             </div>
           </div>
@@ -80,7 +80,7 @@ export function TrackTopbar({
 
 export function TrackFooter({ children }: { children: React.ReactNode }) {
   return (
-    <footer className="h-16 border-t border-border-subtle px-8 flex items-center justify-center text-xs font-code text-dark-on-surface-variant">
+    <footer className="h-16 border-t border-[#22293F] bg-[#070A12] px-8 flex items-center justify-center text-xs font-code text-[#94A3B8]">
       {children}
     </footer>
   );

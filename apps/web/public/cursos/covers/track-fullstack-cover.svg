@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" width="600" height="210">
+  <defs>
+    <linearGradient id="fsbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D111C"/>
+      <stop offset="100%" stop-color="#070A12"/>
+    </linearGradient>
+    <radialGradient id="fsglow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#8257E5" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#8257E5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#fsbg)"/>
+  <rect width="600" height="210" fill="url(#fsglow)"/>
+  <line x1="168" y1="104" x2="226" y2="104" stroke="#8257E5" stroke-width="2.5" stroke-dasharray="5 4"/>
+  <line x1="374" y1="104" x2="432" y2="104" stroke="#04D361" stroke-width="2.5" stroke-dasharray="5 4"/>
+  <rect x="36" y="54" width="132" height="100" rx="14" fill="#090C14" stroke="#F7DF1E" stroke-opacity="0.5" stroke-width="1.5"/>
+  <text x="102" y="96" text-anchor="middle" font-family="ui-monospace, monospace" font-weight="800" font-size="24" fill="#F7DF1E">JS</text>
+  <text x="102" y="124" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#94A3B8">01 · Interface</text>
+  <rect x="226" y="54" width="148" height="100" rx="14" fill="#090C14" stroke="#3178C6" stroke-opacity="0.7" stroke-width="1.5"/>
+  <text x="300" y="96" text-anchor="middle" font-family="ui-monospace, monospace" font-weight="800" font-size="24" fill="#38BDF8">TS</text>
+  <text x="300" y="124" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#94A3B8">02 · API REST</text>
+  <rect x="432" y="54" width="132" height="100" rx="14" fill="#090C14" stroke="#04D361" stroke-opacity="0.5" stroke-width="1.5"/>
+  <text x="498" y="96" text-anchor="middle" font-family="ui-monospace, monospace" font-weight="800" font-size="24" fill="#04D361">SQL</text>
+  <text x="498" y="124" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#94A3B8">03 · Dados</text>
+</svg>

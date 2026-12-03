@@ -36,11 +36,11 @@ function StatusPanel({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl p-8 sm:p-10 text-center shadow-2xl">
+    <div className="bg-[#0D111C] border border-[#22293F] rounded-2xl p-8 sm:p-10 text-center">
       <div className="text-4xl mb-4" aria-hidden="true">
         {icon}
       </div>
-      <h2 className="text-xl font-black font-brand text-white mb-2">{title}</h2>
+      <h2 className="text-xl font-semibold font-brand text-[#F4F4F5] mb-2">{title}</h2>
       <p className="text-sm text-[#94A3B8] leading-relaxed max-w-xl mx-auto">{description}</p>
       {children && <div className="mt-6 flex flex-wrap justify-center gap-3">{children}</div>}
     </div>
@@ -58,7 +58,7 @@ function ActionButton({
     <button
       type="button"
       onClick={onClick}
-      className="px-5 py-2.5 rounded-xl bg-[#8257E5] hover:bg-[#996DFF] text-white text-sm font-bold transition-all shadow-[0_0_15px_rgba(130,87,229,0.3)] cursor-pointer"
+      className="px-5 py-2.5 rounded-xl bg-[#8257E5] hover:brightness-110 text-white text-sm font-semibold transition-all cursor-pointer"
     >
       {children}
     </button>
@@ -69,7 +69,7 @@ function ActionLink({ href, children }: { href: string; children: React.ReactNod
   return (
     <Link
       href={href}
-      className="px-5 py-2.5 rounded-xl bg-[#8257E5] hover:bg-[#996DFF] text-white text-sm font-bold transition-all shadow-[0_0_15px_rgba(130,87,229,0.3)]"
+      className="px-5 py-2.5 rounded-xl bg-[#8257E5] hover:brightness-110 text-white text-sm font-semibold transition-all"
     >
       {children}
     </Link>
@@ -80,7 +80,7 @@ function SecondaryActionLink({ href, children }: { href: string; children: React
   return (
     <Link
       href={href}
-      className="px-5 py-2.5 rounded-xl bg-[#121624] border border-[#1E273D] hover:border-zinc-500 text-white text-sm font-bold transition-colors"
+      className="px-5 py-2.5 rounded-xl bg-[#161B2E] border border-[#22293F] hover:border-[#8257E5]/60 text-[#F4F4F5] text-sm font-semibold transition-colors"
     >
       {children}
     </Link>

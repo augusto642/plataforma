@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" width="600" height="210">
+  <defs>
+    <linearGradient id="albg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D111C"/>
+      <stop offset="100%" stop-color="#070A12"/>
+    </linearGradient>
+    <radialGradient id="alglow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#FFA116" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFA116" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#albg)"/>
+  <rect width="600" height="210" fill="url(#alglow)"/>
+  <path d="M110 105 C170 50, 230 155, 300 105 C370 55, 430 155, 490 105" fill="none" stroke="#8257E5" stroke-width="2.5"/>
+  <circle cx="110" cy="105" r="28" fill="#090C14" stroke="#F7DF1E" stroke-width="2"/>
+  <text x="110" y="111" text-anchor="middle" font-family="ui-monospace, monospace" font-weight="800" font-size="18" fill="#F7DF1E">JS</text>
+  <circle cx="300" cy="105" r="32" fill="#090C14" stroke="#FFA116" stroke-width="2"/>
+  <text x="300" y="111" text-anchor="middle" font-family="ui-monospace, monospace" font-weight="800" font-size="18" fill="#FFA116">O(N)</text>
+  <circle cx="490" cy="105" r="28" fill="#090C14" stroke="#3776AB" stroke-width="2"/>
+  <text x="490" y="111" text-anchor="middle" font-family="ui-monospace, monospace" font-weight="800" font-size="18" fill="#FFD43B">Py</text>
+</svg>

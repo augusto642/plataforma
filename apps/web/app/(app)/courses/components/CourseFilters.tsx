@@ -55,10 +55,10 @@ export function CourseFilters({
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Buscar curso, linguagem ou framework..."
-          className="w-full bg-[#111420] border border-[#1C2133] hover:border-[#8257E5]/40 rounded-xl py-3 pl-10 pr-24 text-xs font-mono text-white placeholder:text-[#64748B] outline-none focus:border-[#8257E5] focus:ring-1 focus:ring-[#8257E5]/50 transition-all shadow-inner"
+          className="w-full bg-[#0D111C] border border-[#22293F] hover:border-[#8257E5]/50 rounded-xl py-3 pl-10 pr-24 text-xs font-mono text-[#F4F4F5] placeholder:text-[#94A3B8] outline-none focus:border-[#8257E5] focus:ring-1 focus:ring-[#8257E5]/50 transition-all"
         />
         <div className="absolute right-3.5 top-2.5 flex items-center gap-1.5 pointer-events-none">
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-1 text-[10px] font-mono font-bold text-[#94A3B8] bg-[#07080C] border border-[#1C2133] rounded-md shadow-sm">
+          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-1 text-[10px] font-mono font-semibold text-[#94A3B8] bg-[#090C14] border border-[#22293F] rounded-md">
             <span>⌘K</span>
             <span className="text-[#64748B]">ou</span>
             <span>/</span>
@@ -78,8 +78,8 @@ export function CourseFilters({
                 aria-pressed={isSelected}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-mono font-medium transition-all flex-shrink-0 cursor-pointer ${
                   isSelected
-                    ? 'bg-[#8257E5] text-white font-bold shadow-[0_0_12px_rgba(130,87,229,0.3)]'
-                    : 'bg-[#111420] border border-[#1C2133] hover:border-[#8257E5]/40 text-[#94A3B8] hover:text-white'
+                    ? 'bg-[#8257E5] text-white font-semibold'
+                    : 'bg-[#0D111C] border border-[#22293F] hover:border-[#8257E5]/50 text-[#94A3B8] hover:text-[#F4F4F5]'
                 }`}
               >
                 {chip}

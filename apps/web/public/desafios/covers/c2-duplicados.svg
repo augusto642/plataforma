@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="210" viewBox="0 0 600 210" fill="none">
+  <defs>
+    <linearGradient id="bg-c2" x1="0" y1="0" x2="600" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="100%" stop-color="#131927"/>
+    </linearGradient>
+    <radialGradient id="glow-c2" cx="0.2" cy="0.5" r="0.6">
+      <stop offset="0%" stop-color="#8257E5" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#8257E5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#bg-c2)"/>
+  <rect width="600" height="210" fill="url(#glow-c2)"/>
+  <rect x="28" y="28" width="544" height="154" rx="12" fill="#0C111D" stroke="#22293F"/>
+  <text x="48" y="58" fill="#F7DF1E" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="700">COMPLEXIDADE O(N) · SET</text>
+  <rect x="48" y="76" width="96" height="44" rx="8" fill="#121829" stroke="#2D3748"/>
+  <text x="96" y="103" text-anchor="middle" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="14" font-weight="700">"a1"</text>
+  <rect x="158" y="76" width="96" height="44" rx="8" fill="#121829" stroke="#2D3748"/>
+  <text x="206" y="103" text-anchor="middle" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="14" font-weight="700">"b2"</text>
+  <rect x="268" y="76" width="96" height="44" rx="8" fill="#2A1520" stroke="#F75A68" stroke-width="1.5"/>
+  <text x="316" y="103" text-anchor="middle" fill="#FCA5A5" font-family="JetBrains Mono, Consolas, monospace" font-size="14" font-weight="700">"a1"</text>
+  <path d="M380 98H422" stroke="#8257E5" stroke-width="2" stroke-dasharray="4 4"/>
+  <rect x="430" y="70" width="122" height="56" rx="10" fill="#141129" stroke="#8257E5" stroke-width="1.5"/>
+  <text x="491" y="95" text-anchor="middle" fill="#C4B5FD" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">Set.has()</text>
+  <text x="491" y="113" text-anchor="middle" fill="#04D361" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">→ true</text>
+  <text x="48" y="156" fill="#94A3B8" font-family="JetBrains Mono, Consolas, monospace" font-size="12">temDuplicado(["a1", "b2", "a1"]) // sem laço aninhado</text>
+</svg>

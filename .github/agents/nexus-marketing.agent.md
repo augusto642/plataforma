@@ -38,10 +38,10 @@ Portuguese for people starting to learn programming.
 ## Implementation
 
 - Work only on the assigned page or artifact. Preserve the approved Nexus
-  Code identity and coordinate language with its copywriter and brand profile.
-- Preserve working anchors, keyboard access, prototype disclosures, runtime
+  Code identity (`BRAND-BOOK.md`), keep `@plataforma/contracts` as the single source of truth for pricing, and coordinate language with its copywriter and brand profile.
+- Preserve working anchors, keyboard access, prototype disclosures (`/prototype/*`), runtime
   behavior, and mobile access to the primary action.
 - Prefer precise content and useful hierarchy to new sections, visual clutter,
   or changes to the execution environment.
-- Make the requested changes and run the existing relevant checks. Report
+- Make the requested changes and run `pnpm --filter @plataforma/web test` and `pnpm --filter @plataforma/web build`. Report
   unresolved product assumptions instead of silently turning them into claims.

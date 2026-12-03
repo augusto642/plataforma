@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#141826"/><stop offset="1" stop-color="#090C14"/>
+</linearGradient>
+<pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+<path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity="0.04"/>
+</pattern>
+</defs>
+<rect width="1200" height="675" fill="url(#bg)"/>
+<rect width="1200" height="675" fill="url(#grid)"/>
+<circle cx="1050" cy="90" r="260" fill="#8257E5" fill-opacity="0.16"/>
+<circle cx="120" cy="600" r="200" fill="#04D361" fill-opacity="0.10"/>
+<rect x="72" y="72" width="1056" height="531" rx="20" fill="#0D111C" fill-opacity="0.9" stroke="#22293F" stroke-width="1.5"/>
+<rect x="72" y="72" width="1056" height="64" rx="20" fill="#161B2E"/>
+<circle cx="112" cy="104" r="9" fill="#F75A68"/><circle cx="144" cy="104" r="9" fill="#FFA116"/><circle cx="176" cy="104" r="9" fill="#04D361"/>
+<text x="212" y="111" font-family="monospace" font-size="22" fill="#94A3B8">nexus-code — schema.sql</text>
+<text x="120" y="330" font-family="monospace" font-weight="bold" font-size="190" fill="#C4B5FD">SQL</text>
+<text x="120" y="470" font-family="sans-serif" font-weight="700" font-size="60" fill="#F4F4F5">PostgreSQL &amp; Dados</text>
+<rect x="120" y="500" width="340" height="52" rx="26" fill="#8257E5" fill-opacity="0.16" stroke="#8257E5" stroke-opacity="0.5"/>
+<text x="290" y="535" text-anchor="middle" font-family="monospace" font-size="24" font-weight="700" fill="#C4B5FD">sandbox — isolado</text>
+</svg>

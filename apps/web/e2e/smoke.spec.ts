@@ -3,26 +3,26 @@ import { test, expect } from '@playwright/test';
 test.describe('Smoke tests', () => {
   test('homepage loads nexus code landing page', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Escreva. Teste. Entenda.');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Aprenda lógica escrevendo código');
     await expect(page.getByRole('link', { name: 'Entrar', exact: true }).first()).toBeVisible();
   });
 
   test('visitors can complete a local challenge before signing up', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await page.getByRole('link', { name: 'Resolver meu primeiro desafio' }).click();
-    await expect(page).toHaveURL(/\/#sandbox-code$/);
-    const signup = page.getByRole('link', { name: /Continuar na plataforma/ });
+    await page.getByRole('link', { name: /Testar desafio agora/ }).click();
+    await expect(page).toHaveURL(/\/#sandbox-preview$/);
+    const signup = page.getByRole('link', { name: /Salvar histórico grátis/ });
     await expect(signup).toBeHidden();
-    const run = page.getByRole('button', { name: /Executar solução/ });
+    const run = page.getByRole('button', { name: /Executar testes/ });
     await expect(run).toBeEnabled();
     await page.getByRole('textbox', { name: 'Expressão devolvida pela função' }).fill('valor * 2');
     await run.click();
-    await expect(page.locator('#sandbox-count')).toHaveText('3/3 corretos');
+    await expect(page.getByText('3/3 em “Devolva o dobro”.')).toBeVisible();
     await expect(signup).toBeVisible();
     await expect(signup).toHaveAttribute('href', '/register');
-    await page.getByRole('link', { name: /Próximo: Minutos em segundos/ }).click();
-    await expect(page.locator('#sandbox-focus')).toContainText('Conversão');
+    await page.getByRole('button', { name: /Próximo: Minutos em segundos/ }).click();
+    await expect(page.locator('#sandbox-editor-form strong').first()).toHaveText('Minutos em segundos');
   });
 
   // Lote 1 / C3: sem conta demo e sem sessão falsa — credenciais
@@ -32,10 +32,23 @@ test.describe('Smoke tests', () => {
     await page.goto('/login');
     await page.fill('input[type="email"]', 'inexistente@teste.local');
     await page.fill('input[type="password"]', 'senha-invalida-teste-123');
-    await page.click('button:has-text("Entrar na Plataforma")');
+    await page.click('button:has-text("Entrar")');
 
     await expect(page).toHaveURL(/.*login/);
     await expect(page.locator('body')).toBeVisible();
+  });
+
+  test('register page validates empty/short inputs inline and exposes OAuth + 3 LGPD consents', async ({ page }) => {
+    await page.goto('/register');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crie sua conta');
+    await expect(page.locator('input[name="adultConfirmed"]')).toBeVisible();
+    await expect(page.locator('input[name="termsAccepted"]')).toBeVisible();
+    await expect(page.locator('input[name="privacyAcknowledged"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'GitHub' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Google' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Informe seu e-mail' })).toBeVisible();
   });
 
   test('authenticated student can view courses and open course modal', async ({ page }) => {

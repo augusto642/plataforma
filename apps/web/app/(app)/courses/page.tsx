@@ -106,7 +106,7 @@ function CoursesCatalogPage({
     catalogQueryError.message === 'AGE_ELIGIBILITY_REQUIRED';
 
   return (
-    <div className="min-h-screen bg-[#07090E] text-[#F1F5F9] font-sans antialiased flex selection:bg-[#8257E5] selection:text-white">
+    <div className="min-h-screen bg-[#070A12] text-[#F4F4F5] font-sans antialiased flex selection:bg-[#8257E5] selection:text-white">
       {/* Sidebar Lateral Oficial com Suporte a Retrair */}
       <StudentSidebar />
 
@@ -125,12 +125,12 @@ function CoursesCatalogPage({
         {/* Conteúdo Principal */}
         <main className="flex-1 max-w-7xl w-full mx-auto px-5 lg:px-10 py-8 space-y-8">
           {/* Header & Apresentação */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-[#1C2338]">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-[#22293F]">
             <div>
-              <span className="font-mono text-xs text-[#8257E5] font-bold uppercase tracking-wider block mb-1">
+              <span className="font-mono text-[11px] text-[#C4B5FD] font-semibold uppercase tracking-wider block mb-1">
                 MATRIZ CURRICULAR DE ENGENHARIA
               </span>
-              <h1 className="font-brand text-2xl md:text-3xl text-white font-extrabold tracking-tight">
+              <h1 className="font-brand text-2xl md:text-3xl text-[#F4F4F5] font-semibold tracking-tight">
                 Especializações Técnicas &amp; Labs Práticos
               </h1>
               <p className="text-sm text-[#94A3B8] mt-2 max-w-2xl leading-relaxed">
@@ -141,9 +141,9 @@ function CoursesCatalogPage({
             <div className="flex items-center gap-2">
               <Link
                 href="/trilha/sugerida"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#121624] hover:bg-[#1C2338] border border-[#1C2338] hover:border-[#8257E5] text-[#A379FF] text-xs font-semibold transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#161B2E] hover:border-[#8257E5]/60 border border-[#22293F] text-[#F4F4F5] text-xs font-semibold transition-colors"
               >
-                <MaterialIcon name="auto_awesome" className="text-[16px]" />
+                <MaterialIcon name="auto_awesome" className="text-[16px] text-[#C4B5FD]" />
                 <span>Trilha Personalizada IA</span>
               </Link>
             </div>
@@ -167,16 +167,16 @@ function CoursesCatalogPage({
               {[1, 2, 3, 4, 5, 6].map((idx) => (
                 <div
                   key={idx}
-                  className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl h-[280px]"
+                  className="bg-[#0D111C] border border-[#22293F] rounded-2xl h-[280px]"
                 />
               ))}
             </section>
           ) : catalogError ? (
-            <div className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl p-12 text-center my-8">
-              <div className="w-12 h-12 rounded-xl bg-[#F43F5E]/15 text-[#F43F5E] flex items-center justify-center mx-auto mb-3">
+            <div className="bg-[#0D111C] border border-[#22293F] rounded-2xl p-12 text-center my-8">
+              <div className="w-12 h-12 rounded-xl bg-[#F75A68]/15 text-[#F75A68] flex items-center justify-center mx-auto mb-3">
                 <MaterialIcon name="error_outline" className="text-2xl" />
               </div>
-              <h3 className="text-lg font-bold text-white font-brand mb-1">
+              <h3 className="text-lg font-semibold text-[#F4F4F5] font-brand mb-1">
                 {eligibilityExpired
                   ? 'Confirme novamente sua elegibilidade'
                   : 'Não foi possível carregar os cursos'}
@@ -193,7 +193,7 @@ function CoursesCatalogPage({
                     ? onReconfirmEligibility()
                     : void refetchCatalog()
                 }
-                className="bg-[#8257E5] hover:bg-[#996DFF] text-white text-xs font-bold px-5 py-2.5 rounded-xl transition-all cursor-pointer"
+                className="bg-[#8257E5] hover:brightness-110 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition-all cursor-pointer"
               >
                 {eligibilityExpired ? 'Confirmar novamente' : 'Tentar novamente'}
               </button>
@@ -209,11 +209,11 @@ function CoursesCatalogPage({
               ))}
             </section>
           ) : allCourses.length === 0 ? (
-            <div className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl p-12 text-center my-8">
-              <div className="w-12 h-12 rounded-xl bg-[#121624] border border-[#1C2338] text-[#A379FF] flex items-center justify-center mx-auto mb-3">
+            <div className="bg-[#0D111C] border border-[#22293F] rounded-2xl p-12 text-center my-8">
+              <div className="w-12 h-12 rounded-xl bg-[#161B2E] border border-[#22293F] text-[#C4B5FD] flex items-center justify-center mx-auto mb-3">
                 <MaterialIcon name="inventory_2" className="text-2xl" />
               </div>
-              <h3 className="text-lg font-bold text-white font-brand mb-1">
+              <h3 className="text-lg font-semibold text-[#F4F4F5] font-brand mb-1">
                 Nenhum curso publicado no momento
               </h3>
               <p className="text-sm text-[#94A3B8] max-w-md mx-auto">
@@ -221,11 +221,11 @@ function CoursesCatalogPage({
               </p>
             </div>
           ) : (
-            <div className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl p-12 text-center my-8">
-              <div className="w-12 h-12 rounded-xl bg-[#121624] border border-[#FFA116]/30 text-[#FFA116] flex items-center justify-center mx-auto mb-3">
+            <div className="bg-[#0D111C] border border-[#22293F] rounded-2xl p-12 text-center my-8">
+              <div className="w-12 h-12 rounded-xl bg-[#161B2E] border border-[#FFA116]/30 text-[#FFA116] flex items-center justify-center mx-auto mb-3">
                 <MaterialIcon name="search_off" className="text-2xl" />
               </div>
-              <h3 className="text-lg font-bold text-white font-brand mb-1">
+              <h3 className="text-lg font-semibold text-[#F4F4F5] font-brand mb-1">
                 Nenhum curso encontrado
               </h3>
               <p className="text-sm text-[#94A3B8] max-w-md mx-auto mb-5">
@@ -238,7 +238,7 @@ function CoursesCatalogPage({
                   setSearchQuery('');
                   setSelectedChip('Todos');
                 }}
-                className="bg-[#8257E5] hover:bg-[#996DFF] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all cursor-pointer"
+                className="bg-[#8257E5] hover:brightness-110 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-all cursor-pointer"
               >
                 Limpar busca
               </button>
@@ -247,7 +247,7 @@ function CoursesCatalogPage({
         </main>
 
         {/* Rodapé Minimalista */}
-        <footer className="h-16 border-t border-[#1C2338] bg-[#07090E] px-8 flex items-center justify-between text-xs font-mono text-[#94A3B8]">
+        <footer className="h-16 border-t border-[#22293F] bg-[#070A12] px-8 flex items-center justify-between text-xs font-mono text-[#94A3B8]">
           <span>© 2026 Nexus Code • Plataforma de Aprendizado Prático</span>
           <span>Aprenda programando de verdade</span>
         </footer>

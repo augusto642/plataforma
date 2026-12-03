@@ -777,3 +777,48 @@
   :where(.nexus-home) .faq-list details summary{transition:color .2s ease}
   :where(.nexus-home) .faq-list details[open] summary{color:#f3f5f4}
 }
+
+/* Refinamentos visuais e responsivos (header, editor, Torre, CTA final) */
+:where(.nexus-home) .header{position:sticky;top:0;z-index:30;background:rgba(13,14,18,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);margin-inline:calc(clamp(20px,4vw,60px) * -1);padding-inline:clamp(20px,4vw,60px)}
+:where(.nexus-home) .nav{gap:22px;white-space:nowrap}
+:where(.nexus-home) .nav a{position:relative}
+:where(.nexus-home) .nav a:after{content:"";position:absolute;left:0;right:0;bottom:10px;height:1px;background:var(--green);transform:scaleX(0);transform-origin:left;transition:transform .2s ease}
+:where(.nexus-home) .nav a:hover:after{transform:scaleX(1)}
+:where(.nexus-home) .header-actions{flex:none;white-space:nowrap}
+:where(.nexus-home) .section,:where(.nexus-home) .practice-section,:where(.nexus-home) #sandbox-code{scroll-margin-top:92px}
+:where(.nexus-home) .mobile-nav{scrollbar-width:none;-ms-overflow-style:none;mask-image:linear-gradient(90deg,#000 0%,#000 90%,transparent 100%);padding-right:24px}
+:where(.nexus-home) .mobile-nav::-webkit-scrollbar{display:none}
+@media(max-width:1080px){:where(.nexus-home) .nav{display:none}:where(.nexus-home) .mobile-nav{display:flex;gap:22px;overflow-x:auto;border-bottom:1px solid var(--line)}}
+@media(min-width:1081px){:where(.nexus-home) .mobile-nav{display:none}}
+
+:where(.nexus-home) .hero.hero--immersive{padding:clamp(46px,6.5vh,76px) 0 clamp(44px,6vh,68px)}
+:where(.nexus-home) .hero--immersive h1{font-size:clamp(44px,5.8vw,86px);margin:18px auto 20px}
+:where(.nexus-home) .hero-copy--immersive>.label{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid #996dff55;border-radius:999px;background:#996dff14}
+:where(.nexus-home) .hero-copy--immersive>.label:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--violet);box-shadow:0 0 12px #996dffaa}
+@media(prefers-reduced-motion:no-preference){:where(.nexus-home) .btn:active,:where(.nexus-home) .try-challenge button:active,:where(.nexus-home) .plan-action:active{transform:translateY(1px)}}
+
+:where(.nexus-home) .window-bar{gap:16px}
+:where(.nexus-home) .window-meta{color:#9db2a5!important;font-size:10px;white-space:nowrap}
+:where(.nexus-home) .code-editor{transition:border-color .2s ease,box-shadow .2s ease}
+:where(.nexus-home) .code-editor:focus-within{border-color:#04d36166;box-shadow:0 0 0 1px #04d36122}
+:where(.nexus-home) .code-editor input{margin:0 7px 0 2px}
+:where(.nexus-home) .code-editor input:focus-visible{outline-offset:2px}
+:where(.nexus-home) .try-result[data-status="correct"],:where(.nexus-home) .try-result[data-status="retry"]{padding:9px 12px;border-radius:6px;border-left:3px solid currentColor;background:#ffffff08}
+:where(.nexus-home) .try-result[data-status="correct"]{background:#04d36114}
+:where(.nexus-home) .try-result[data-status="retry"]{background:#ffdc9912}
+
+:where(.nexus-home) .tower-roll,:where(.nexus-home) .tower-art .tower-motion{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+:where(.nexus-home) .tower-roll{top:68px}
+
+:where(.nexus-home) .end p{max-width:52ch;margin-bottom:24px}
+:where(.nexus-home) .faq-list details[open]{padding-bottom:16px}
+:where(.nexus-home) .faq-list p{font-size:15px;line-height:1.65}
+:where(.nexus-home) .footer{padding:28px 0 36px}
+:where(.nexus-home) .footer a:hover{color:var(--green)}
+
+@media(max-width:760px){
+  :where(.nexus-home) .hero.hero--immersive{padding:28px 0 26px}
+  :where(.nexus-home) .hero--immersive h1{font-size:clamp(36px,10.5vw,56px);margin:14px auto 16px}
+  :where(.nexus-home) .window-meta{display:none}
+  :where(.nexus-home) .tower-roll{top:64px}
+}

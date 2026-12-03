@@ -1,10 +1,10 @@
 .page {
-  background: radial-gradient(ellipse at 70% -30%, #223d30, transparent 52%), #090e0e !important;
+  background: #070a12 !important;
 }
 
 .topbar {
-  background: #0b1210 !important;
-  border-color: #2a3935 !important;
+  background: #0d111c !important;
+  border-color: #22293f !important;
   gap: 20px;
 }
 
@@ -19,8 +19,8 @@
 }
 
 .sidebar {
-  background: #101916 !important;
-  border-color: #2a3935 !important;
+  background: #0d111c !important;
+  border-color: #22293f !important;
   flex-shrink: 0;
 }
 
@@ -46,6 +46,6 @@
     max-height: 240px;
     overflow-y: auto;
     border-right: 0 !important;
-    border-bottom: 1px solid #2a3935;
+    border-bottom: 1px solid #22293f;
   }
 }

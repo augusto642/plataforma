@@ -25,10 +25,29 @@ function normalizeIdentityName(name: unknown): string {
   return typeof name === 'string' ? name.trim().toLowerCase() : '';
 }
 
-export async function fetchDashboardData(): Promise<StudentDashboardData | null> {
+export interface DashboardCourseSummary {
+  id: string;
+  slug?: string;
+  title: string;
+  activities?: Array<{ id: string; title: string; giteaCloneUrl?: string }>;
+}
+
+export interface DashboardBundle {
+  data: StudentDashboardData;
+  courses: DashboardCourseSummary[];
+}
+
+export async function fetchDashboardBundle(): Promise<DashboardBundle | null> {
   try {
+    // Dispara as 4 chamadas centrais em paralelo para evitar cascata sequencial.
+    const [resMe, resProgress, resCourses, resSubmissions] = await Promise.all([
+      apiFetch(`${API_BASE}/users/me`).catch(() => null),
+      apiFetch(`${API_BASE}/users/me/progress`).catch(() => null),
+      apiFetch(`${API_BASE}/courses`).catch(() => null),
+      apiFetch(`${API_BASE}/submissions`).catch(() => null),
+    ]);
+
     // 0. Identidade — âncora: sem ela, nada é atribuível ao usuário.
-    const resMe = await apiFetch(`${API_BASE}/users/me`).catch(() => null);
     if (!resMe || !resMe.ok) return null;
     const me = await resMe.json();
     const realUserId = typeof me.id === 'string' && me.id ? me.id : null;
@@ -64,7 +83,6 @@ export async function fetchDashboardData(): Promise<StudentDashboardData | null>
 
     // 1. Progresso — central (missão): sem ele, título e progresso
     // seriam inventados. `??` em vez de `||`: 0% é progresso real.
-    const resProgress = await apiFetch(`${API_BASE}/users/me/progress`).catch(() => null);
     if (!resProgress || !resProgress.ok) return null;
     const data = await resProgress.json();
     if (typeof data.xp === 'number') user.xp = data.xp;
@@ -84,15 +102,15 @@ export async function fetchDashboardData(): Promise<StudentDashboardData | null>
     }
 
     // 2. Cursos — central (missão + ranking dependem dele).
-    const resCourses = await apiFetch(`${API_BASE}/courses`).catch(() => null);
     if (!resCourses || !resCourses.ok) return null;
     const courses = await resCourses.json();
+    const courseList: DashboardCourseSummary[] = Array.isArray(courses) ? courses : [];
     let primaryCourseId: string | null = null;
-    if (Array.isArray(courses) && courses.length > 0) {
-      const firstCourse = courses[0];
+    if (courseList.length > 0) {
+      const firstCourse = courseList[0];
       const matchedCourse =
         (activeMission?.courseId
-          ? courses.find((c: { id?: string }) => c.id === activeMission?.courseId)
+          ? courseList.find((c) => c.id === activeMission?.courseId)
           : null) ?? firstCourse;
       if (typeof matchedCourse.id === 'string' && matchedCourse.id) {
         primaryCourseId = matchedCourse.id;
@@ -153,29 +171,36 @@ export async function fetchDashboardData(): Promise<StudentDashboardData | null>
 
     // 4. Submissões — central (heatmap.totalSubmissions). Sucesso
     // sobrescreve sempre, mesmo 0. Sem série histórica: days: [].
-    const resSubmissions = await apiFetch(`${API_BASE}/submissions`).catch(() => null);
     if (!resSubmissions || !resSubmissions.ok) return null;
     const subs = await resSubmissions.json();
     if (!Array.isArray(subs)) return null;
 
     return {
-      user,
-      activeMission,
-      // Sem endpoint: seções omitidas pela página (nunca o molde).
-      skillRoadmap: [],
-      radarSkills: null,
-      heatmap: {
-        totalSubmissions: subs.length,
-        maxStreak: user.streakDays,
-        currentStreak: user.streakDays,
-        averageDaily: subs.length > 0 ? Math.round((subs.length / 365) * 10) / 10 : 0,
-        days: [],
+      courses: courseList,
+      data: {
+        user,
+        activeMission,
+        // Sem endpoint: seções omitidas pela página (nunca o molde).
+        skillRoadmap: [],
+        radarSkills: null,
+        heatmap: {
+          totalSubmissions: subs.length,
+          maxStreak: user.streakDays,
+          currentStreak: user.streakDays,
+          averageDaily: subs.length > 0 ? Math.round((subs.length / 365) * 10) / 10 : 0,
+          days: [],
+        },
+        leaderboard,
+        socraticAi: null,
       },
-      leaderboard,
-      socraticAi: null,
     };
   } catch {
     // Backend inalcançável ou erro inesperado: nada de molde.
     return null;
   }
+}
+
+export async function fetchDashboardData(): Promise<StudentDashboardData | null> {
+  const bundle = await fetchDashboardBundle();
+  return bundle ? bundle.data : null;
 }

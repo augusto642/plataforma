@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" width="600" height="210">
+  <defs>
+    <linearGradient id="jsbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D111C"/>
+      <stop offset="100%" stop-color="#070A12"/>
+    </linearGradient>
+    <radialGradient id="jsglow" cx="18%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#F7DF1E" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F7DF1E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#jsbg)"/>
+  <rect width="600" height="210" fill="url(#jsglow)"/>
+  <rect x="28" y="42" width="112" height="112" rx="18" fill="#F7DF1E"/>
+  <text x="124" y="136" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="800" font-size="56" fill="#070A12">JS</text>
+  <rect x="166" y="34" width="406" height="130" rx="12" fill="#090C14" stroke="#22293F" stroke-width="1.5"/>
+  <circle cx="186" cy="52" r="4.5" fill="#F75A68"/>
+  <circle cx="200" cy="52" r="4.5" fill="#FFA116"/>
+  <circle cx="214" cy="52" r="4.5" fill="#04D361"/>
+  <text x="232" y="56" font-family="ui-monospace, monospace" font-size="12" fill="#94A3B8">funcoes.js</text>
+  <text x="184" y="88" font-family="ui-monospace, monospace" font-size="14" fill="#C4B5FD">function <tspan fill="#F4F4F5">aplicarTaxa</tspan><tspan fill="#94A3B8">(valor, taxa) {</tspan></text>
+  <text x="198" y="112" font-family="ui-monospace, monospace" font-size="14" fill="#C4B5FD">if <tspan fill="#94A3B8">(valor &lt;= </tspan><tspan fill="#FFA116">0</tspan><tspan fill="#94A3B8">) </tspan>return <tspan fill="#FFA116">null</tspan><tspan fill="#94A3B8">;</tspan></text>
+  <text x="198" y="136" font-family="ui-monospace, monospace" font-size="14" fill="#C4B5FD">return <tspan fill="#04D361">valor * (1 + taxa / 100)</tspan><tspan fill="#94A3B8">;</tspan></text>
+  <text x="184" y="156" font-family="ui-monospace, monospace" font-size="14" fill="#94A3B8">}</text>
+</svg>

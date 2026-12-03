@@ -11,28 +11,15 @@ export function Toast({ message }: ToastProps) {
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        bottom: '28px',
-        right: '28px',
-        zIndex: 2000,
-        background: '#14141c',
-        border: '1px solid #04D361',
-        color: '#FFFFFF',
-        padding: '12px 20px',
-        borderRadius: '10px',
-        boxShadow: '0 10px 30px rgba(0, 0, 0, 0.8), 0 0 20px rgba(4, 211, 97, 0.3)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
-        fontSize: '13px',
-        fontWeight: 600,
-        animation: 'fadeInUp 0.25s ease-out'
-      }}
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-xl border border-[#04D361]/40 bg-[#0B1021]/95 px-4 py-3 text-xs font-medium text-[#F1F5F9] shadow-lg shadow-black/60 backdrop-blur-md motion-reduce:transition-none"
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#04D361" strokeWidth="2.5">
-        <polyline points="20 6 9 17 4 12" />
-      </svg>
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#04D361]/15 text-[#04D361]">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </span>
       <span>{message}</span>
     </div>
   );

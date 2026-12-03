@@ -20,7 +20,8 @@ export function RepositoriesTab({ repos }: RepositoriesTabProps) {
         repo.description.toLowerCase().includes(q) ||
         repo.language.toLowerCase().includes(q);
 
-      const matchesLang = selectedLang === 'all' || repo.language.toLowerCase() === selectedLang.toLowerCase();
+      const matchesLang =
+        selectedLang === 'all' || repo.language.toLowerCase() === selectedLang.toLowerCase();
 
       return matchesQuery && matchesLang;
     });
@@ -29,27 +30,18 @@ export function RepositoriesTab({ repos }: RepositoriesTabProps) {
   const languages = ['all', 'Rust', 'TypeScript', 'Go', 'Wasm'];
 
   return (
-    <div>
+    <div className="space-y-5">
       {/* FILTER BAR */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '16px',
-          marginBottom: '20px',
-          flexWrap: 'wrap'
-        }}
-      >
-        <div style={{ position: 'relative', flex: 1, maxWidth: '360px' }}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="relative flex-1 min-w-[240px] max-w-sm">
           <svg
-            width="16"
-            height="16"
+            width="15"
+            height="15"
             viewBox="0 0 24 24"
             fill="none"
-            stroke="#71717A"
+            stroke="currentColor"
             strokeWidth="2"
-            style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]"
           >
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -58,38 +50,25 @@ export function RepositoriesTab({ repos }: RepositoriesTabProps) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar repositórios..."
-            style={{
-              width: '100%',
-              background: '#16161D',
-              border: '1px solid #262630',
-              borderRadius: '10px',
-              padding: '9px 12px 9px 38px',
-              fontSize: '13px',
-              color: '#FFF',
-              outline: 'none'
-            }}
+            placeholder="Buscar repositórios por nome ou stack..."
+            aria-label="Buscar repositórios"
+            className="w-full rounded-xl border border-[#16203A] bg-[#0B1021] py-2.5 pl-10 pr-4 text-xs text-white placeholder-[#64748B] outline-none transition-colors focus:border-[#8257E5]"
           />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="flex flex-wrap items-center gap-2">
           {languages.map((lang) => {
             const isActive = selectedLang.toLowerCase() === lang.toLowerCase();
             return (
               <button
                 key={lang}
+                type="button"
                 onClick={() => setSelectedLang(lang)}
-                style={{
-                  background: isActive ? 'rgba(130, 87, 229, 0.2)' : '#16161D',
-                  border: `1px solid ${isActive ? '#8257E5' : '#262630'}`,
-                  color: isActive ? '#FFF' : '#A1A1AA',
-                  fontSize: '12px',
-                  padding: '6px 14px',
-                  borderRadius: '9999px',
-                  cursor: 'pointer',
-                  fontWeight: 500,
-                  transition: 'all 0.2s'
-                }}
+                className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-medium transition-colors cursor-pointer ${
+                  isActive
+                    ? 'border-[#8257E5] bg-[#8257E5]/20 text-white'
+                    : 'border-[#16203A] bg-[#0B1021] text-[#94A3B8] hover:border-[#334155] hover:text-white'
+                }`}
               >
                 {lang === 'all' ? 'Todos' : lang === 'Wasm' ? 'WebAssembly' : lang}
               </button>
@@ -99,124 +78,67 @@ export function RepositoriesTab({ repos }: RepositoriesTabProps) {
       </div>
 
       {/* REPOS GRID */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
-          gap: '20px'
-        }}
-      >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {filteredRepos.length === 0 ? (
-          <div
-            style={{
-              gridColumn: '1 / -1',
-              padding: '48px',
-              textAlign: 'center',
-              background: '#101015',
-              border: '1px dashed #262630',
-              borderRadius: '16px',
-              color: '#A1A1AA'
-            }}
-          >
+          <div className="col-span-full rounded-2xl border border-dashed border-[#16203A] bg-[#0B1021] p-12 text-center text-sm text-[#94A3B8]">
             Nenhum repositório encontrado com os filtros atuais.
           </div>
         ) : (
           filteredRepos.map((repo) => (
             <div
               key={repo.id}
-              style={{
-                background: '#101015',
-                border: '1px solid #262630',
-                borderRadius: '16px',
-                padding: '20px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                transition: 'transform 0.2s, border-color 0.2s'
-              }}
+              className="group flex flex-col justify-between rounded-2xl border border-[#16203A] bg-[#0B1021] p-5 transition-all hover:-translate-y-0.5 hover:border-[#8257E5]/60 motion-reduce:hover:translate-y-0"
             >
-              <div style={{ marginBottom: '14px' }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginBottom: '8px'
-                  }}
-                >
+              <div>
+                <div className="mb-2.5 flex items-center justify-between gap-2">
                   <a
                     href={repo.repoUrl}
                     target="_blank"
-                    rel="noreferrer"
-                    style={{
-                      fontSize: '16px',
-                      fontWeight: 700,
-                      color: '#00E5FF',
-                      textDecoration: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px'
-                    }}
+                    rel="noopener noreferrer"
+                    className="inline-flex min-w-0 items-center gap-2 font-mono text-sm font-bold text-[#00E5FF] transition-colors hover:text-white"
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      className="shrink-0"
+                    >
                       <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
                     </svg>
-                    {repo.name}
+                    <span className="truncate">{repo.name}</span>
                   </a>
 
                   {repo.isPinned && (
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        color: '#FFA116',
-                        background: 'rgba(255, 161, 22, 0.12)',
-                        border: '1px solid rgba(255, 161, 22, 0.3)',
-                        padding: '2px 8px',
-                        borderRadius: '9999px',
-                        fontWeight: 600
-                      }}
-                    >
-                      ★ Fixado
+                    <span className="shrink-0 rounded-md border border-[#FFA116]/30 bg-[#FFA116]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#FFA116]">
+                      PINNED
                     </span>
                   )}
                 </div>
 
-                <p style={{ fontSize: '13px', color: '#A1A1AA', lineHeight: 1.5, margin: 0 }}>{repo.description}</p>
+                <p className="text-xs leading-relaxed text-[#94A3B8]">{repo.description}</p>
               </div>
 
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                  paddingTop: '14px',
-                  fontSize: '12px',
-                  color: '#71717A'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: '#A1A1AA' }}>
+              <div className="mt-5 flex items-center justify-between border-t border-[#16203A] pt-3.5 font-mono text-xs text-[#94A3B8]">
+                <div className="flex items-center gap-2 font-medium text-[#E2E8F0]">
                   <span
-                    style={{
-                      width: '10px',
-                      height: '10px',
-                      borderRadius: '50%',
-                      background: repo.langColor,
-                      display: 'inline-block'
-                    }}
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: repo.langColor }}
                   />
-                  {repo.language === 'Wasm' ? 'WebAssembly' : repo.language}
+                  <span>{repo.language === 'Wasm' ? 'WebAssembly' : repo.language}</span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="#FFA116">
+                <div className="flex items-center gap-3.5">
+                  <span className="inline-flex items-center gap-1">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="#FFA116">
                       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                     </svg>
                     {repo.stars}
                   </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <span className="inline-flex items-center gap-1">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <circle cx="18" cy="18" r="3" />
                       <circle cx="6" cy="6" r="3" />
                       <path d="M13 6h3a2 2 0 0 1 2 2v7" />

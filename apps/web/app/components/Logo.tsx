@@ -31,39 +31,34 @@ export const Logo: React.FC<LogoProps> = ({
 
   const content = (
     <div className={`flex items-center ${dimensions.gap} group cursor-pointer select-none ${className}`}>
-      {/* Official Nexus Code Mark (</>) — clean geometric monogram, no center circle */}
+      {/* Official Nexus Code Mark (N><) — Identidade Canônica Oficial */}
       <div
-        className={`relative ${dimensions.box} bg-gradient-to-br from-[#8257E5] via-[#6D4AFF] to-[#00E5FF] p-[1.5px] shadow-[0_0_18px_rgba(130,87,229,0.38)] shrink-0 flex items-center justify-center group-hover:scale-105 group-hover:shadow-[0_0_24px_rgba(0,229,255,0.35)] transition-all duration-200`}
+        className={`relative ${dimensions.box} bg-gradient-to-br from-[#8257E5] via-[#00E5FF] to-[#04D361] p-[1.5px] shadow-[0_0_18px_rgba(130,87,229,0.38)] shrink-0 flex items-center justify-center group-hover:scale-105 group-hover:shadow-[0_0_24px_rgba(4,211,97,0.35)] transition-all duration-200`}
       >
         <div
           className={`w-full h-full ${
-            theme === 'light' ? 'bg-[#0F172A]' : 'bg-[#090A10]'
+            theme === 'light' ? 'bg-[#0F172A]' : 'bg-[#121217]'
           } ${dimensions.inner} flex items-center justify-center`}
         >
-          <svg className={dimensions.svg} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id={slashGradId} x1="28" y1="10" x2="20" y2="38" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#C4B5FD" />
-                <stop offset="100%" stopColor="#00E5FF" />
-              </linearGradient>
-            </defs>
+          <svg className={dimensions.svg} viewBox="0 0 100 80" fill="none" aria-hidden="true">
+            {/* Letra N em Branco Puro */}
             <path
-              d="M16 14L6 24L16 34"
-              stroke="#9D74FF"
-              strokeWidth="4.2"
+              d="M18 60L18 20L28 20L48 46L48 20L56 20L56 60L48 60L28 34L28 60Z"
+              fill="#FFFFFF"
+            />
+            {/* Chevron > em Verde Neon Oficial #04D361 */}
+            <path
+              d="M62 26L74 40L62 54"
+              stroke="#04D361"
+              strokeWidth="6"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
+            {/* Chevron < em Rocket Purple #8257E5 */}
             <path
-              d="M27.5 11.5L20.5 36.5"
-              stroke={`url(#${slashGradId})`}
-              strokeWidth="4.2"
-              strokeLinecap="round"
-            />
-            <path
-              d="M32 14L42 24L32 34"
-              stroke="#00E5FF"
-              strokeWidth="4.2"
+              d="M90 26L78 40L90 54"
+              stroke="#8257E5"
+              strokeWidth="6"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -71,18 +66,12 @@ export const Logo: React.FC<LogoProps> = ({
         </div>
       </div>
 
-      {/* Brand Wordmark */}
+      {/* Brand Wordmark Oficial: NEXUS em Verde Neon #04D361, CODE em Rocket Purple #996DFF */}
       {showText && (
         <div className="flex flex-col leading-none">
-          <span
-            className={`font-headline font-black ${dimensions.text} tracking-tight flex items-center ${
-              theme === 'light' ? 'text-zinc-900' : 'text-white'
-            }`}
-          >
-            NEXUS{' '}
-            <span className="ml-0.5 text-transparent bg-clip-text bg-gradient-to-r from-[#9D74FF] to-[#8257E5]">
-              CODE
-            </span>
+          <span className={`font-headline font-black ${dimensions.text} tracking-tight flex items-center`}>
+            <span className="text-[#04D361] drop-shadow-[0_0_12px_rgba(4,211,97,0.35)]">NEXUS</span>
+            <span className="ml-1 text-[#996DFF] drop-shadow-[0_0_12px_rgba(153,109,255,0.35)]">CODE</span>
           </span>
           {subtitle && (
             <span className="hidden sm:block font-code text-[10px] text-[#00E5FF] tracking-wider uppercase font-bold mt-0.5">

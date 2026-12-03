@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" width="600" height="210">
+  <defs>
+    <linearGradient id="sqlbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D111C"/>
+      <stop offset="100%" stop-color="#070A12"/>
+    </linearGradient>
+    <radialGradient id="sqlglow" cx="18%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#8257E5" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#8257E5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#sqlbg)"/>
+  <rect width="600" height="210" fill="url(#sqlglow)"/>
+  <rect x="28" y="42" width="112" height="112" rx="18" fill="#161B2E" stroke="#8257E5" stroke-width="2"/>
+  <ellipse cx="84" cy="72" rx="30" ry="10" fill="none" stroke="#C4B5FD" stroke-width="2.5"/>
+  <path d="M54 72v50c0 5.5 13.4 10 30 10s30-4.5 30-10V72" fill="none" stroke="#C4B5FD" stroke-width="2.5"/>
+  <path d="M54 97c0 5.5 13.4 10 30 10s30-4.5 30-10" fill="none" stroke="#8257E5" stroke-width="2.5"/>
+  <rect x="166" y="34" width="406" height="130" rx="12" fill="#090C14" stroke="#22293F" stroke-width="1.5"/>
+  <circle cx="186" cy="52" r="4.5" fill="#F75A68"/>
+  <circle cx="200" cy="52" r="4.5" fill="#FFA116"/>
+  <circle cx="214" cy="52" r="4.5" fill="#04D361"/>
+  <text x="232" y="56" font-family="ui-monospace, monospace" font-size="12" fill="#94A3B8">consultas.sql</text>
+  <text x="184" y="88" font-family="ui-monospace, monospace" font-size="14" fill="#C4B5FD">SELECT <tspan fill="#F4F4F5">id, nome, nivel</tspan></text>
+  <text x="184" y="112" font-family="ui-monospace, monospace" font-size="14" fill="#C4B5FD">FROM <tspan fill="#38BDF8">trilhas_alunos</tspan></text>
+  <text x="184" y="136" font-family="ui-monospace, monospace" font-size="14" fill="#C4B5FD">WHERE <tspan fill="#04D361">concluido = true</tspan><tspan fill="#94A3B8">;</tspan></text>
+</svg>

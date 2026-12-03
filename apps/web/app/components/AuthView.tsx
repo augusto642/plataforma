@@ -1,16 +1,25 @@
 'use client';
 
-import React, { useId, useState } from 'react';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { validateLoginFields } from './auth-validation';
+import { AuthWorkspacePreview } from './AuthWorkspacePreview';
 import Logo from './Logo';
-import { MaterialIcon } from './MaterialIcon';
 import { OAuthButtons } from './OAuthButtons';
+import { PasswordToggleButton } from './PasswordToggleButton';
 import { oauthErrorMessage } from '../lib/oauth-errors';
 import { prefillRecoveryEmail } from '../lib/recovery-email';
 import { useAuth } from '../context/AuthContext';
 import styles from './AuthView.module.css';
+
+if (typeof window !== 'undefined') {
+  gsap.registerPlugin(useGSAP);
+  gsap.ticker.lagSmoothing(0);
+}
 
 interface AuthViewProps {
   onAuth: (user: { id: string; name: string; email: string; role: string }) => void;
@@ -24,50 +33,104 @@ export function AuthLayout({
   mode: 'login' | 'register';
   children: React.ReactNode;
 }) {
-  const storyTitleId = useId();
   const register = mode === 'register';
+  const rootRef = useRef<HTMLDivElement>(null);
+  const switcherRef = useRef<HTMLElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+  const hasMounted = useRef(false);
+
+  const [animationsEnabled, setAnimationsEnabled] = useState(true);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setAnimationsEnabled(!mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useGSAP(
+    () => {
+      if (!animationsEnabled) {
+        gsap.set('[data-auth-enter]', { clearProps: 'transform,opacity' });
+        return;
+      }
+
+      gsap.fromTo(
+        '[data-auth-enter]',
+        { y: 8, opacity: 0.35 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.55,
+          stagger: 0.08,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        },
+      );
+    },
+    { dependencies: [animationsEnabled], scope: rootRef },
+  );
+
+  useGSAP(
+    () => {
+      const nav = switcherRef.current;
+      const bar = indicatorRef.current;
+      if (!nav || !bar) return;
+      const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!active) return;
+
+      const vars = { x: active.offsetLeft, width: active.offsetWidth };
+      if (!hasMounted.current || !animationsEnabled) {
+        gsap.set(bar, vars);
+      } else {
+        gsap.to(bar, { ...vars, duration: 0.38, ease: 'power2.out', overwrite: 'auto' });
+      }
+      hasMounted.current = true;
+    },
+    { dependencies: [mode, animationsEnabled], scope: switcherRef },
+  );
 
   return (
-    <div className={styles.access}>
-      <header className={styles.header}>
+    <div ref={rootRef} className={styles.access}>
+      <a href="#main-auth" className={styles.skipLink}>
+        Pular para o conteúdo
+      </a>
+
+      <header className={styles.header} data-auth-enter>
         <Link href="/" className={styles.homeLink} aria-label="Nexus Code — início">
-          <Image src="/nexus-home/logo.svg" alt="Nexus Code" width={165} height={40} />
+          <Image src="/nexus-home/logo.svg" alt="Nexus Code" width={152} height={36} />
         </Link>
         <Link href="/" className={styles.backLink}>
           <span aria-hidden="true">←</span> Voltar ao início
         </Link>
       </header>
 
-      <main className={styles.layout}>
-        <div className={styles.card}>
-          <nav className={styles.switcher} aria-label="Acesso à plataforma">
-            <Link href="/login" aria-current={!register ? 'page' : undefined}>Entrar</Link>
-            <Link href="/register" aria-current={register ? 'page' : undefined}>Começar grátis</Link>
+      <main id="main-auth" tabIndex={-1} className={styles.layout}>
+        <AuthWorkspacePreview mode={mode} />
+
+        <div className={styles.card} data-auth-enter>
+          <nav ref={switcherRef} className={styles.switcher} aria-label="Acesso à plataforma">
+            <span ref={indicatorRef} className={styles.switcherIndicator} aria-hidden="true" />
+            <Link href="/login" aria-current={!register ? 'page' : undefined}>
+              Entrar
+            </Link>
+            <Link href="/register" aria-current={register ? 'page' : undefined}>
+              Criar conta
+            </Link>
           </nav>
           <div className={styles.cardBody}>{children}</div>
         </div>
-
-        <section className={styles.story} aria-labelledby={storyTitleId}>
-          <p className={styles.tag}>Prática de programação</p>
-          <h2 id={storyTitleId}>
-            {register ? 'Comece com' : 'Retome sua'}{' '}
-            <span>{register ? 'um exercício de código.' : 'trilha de estudos.'}</span>
-          </h2>
-          <p className={styles.description}>
-            {register
-              ? 'Escreva uma solução, confira os testes e ajuste o código.'
-              : 'Volte ao próximo exercício: escreva o código, confira o resultado dos testes e ajuste sua solução.'}
-          </p>
-          <ol className={styles.steps} aria-label="Ciclo de prática">
-            <li><span aria-hidden="true">01</span> Escreva</li>
-            <li><span aria-hidden="true">02</span> Teste</li>
-            <li><span aria-hidden="true">03</span> Ajuste</li>
-          </ol>
-        </section>
       </main>
 
       <footer className={styles.footer}>
-        © 2026 Nexus Code
+        <span>© 2026 Nexus Code</span>
+        <nav className={styles.footerLinks} aria-label="Links legais e navegação">
+          <Link href="/privacidade">Privacidade</Link>
+          <Link href="/termos">Termos</Link>
+          <Link href="/politica-de-idade">Política de idade</Link>
+          <Link href="/">Voltar ao início</Link>
+        </nav>
       </footer>
     </div>
   );
@@ -80,9 +143,8 @@ export default function AuthView({ onAuth }: AuthViewProps) {
   const branded = pathname === '/login' || pathname === '/login/';
   const searchParams = useSearchParams();
   const fieldId = useId();
-  // OAuth: o callback da API volta para /login?oauth_error=<código> quando
-  // o login com Google/GitHub falha (ex.: e-mail não verificado, OAuth
-  // não configurado). A mensagem é exibida aqui, sem inventar sessão.
+  const formRef = useRef<HTMLFormElement>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
   const oauthErrorCode = searchParams.get('oauth_error');
   const oauthError = oauthErrorMessage(oauthErrorCode);
   const [email, setEmail] = useState('');
@@ -91,29 +153,61 @@ export default function AuthView({ onAuth }: AuthViewProps) {
   const [needsAgeConfirmation, setNeedsAgeConfirmation] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(oauthError);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  const [errorTick, setErrorTick] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
 
-  // C2/C3 (Lote 1): sem botões demo, sem credenciais hardcoded e sem
-  // sessão local de fallback — login só autentica via API (cookie httpOnly).
+  useGSAP(
+    () => {
+      if (errorTick === 0 || !branded) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (alertRef.current) {
+        gsap.fromTo(
+          alertRef.current,
+          { y: -4, opacity: 0.35 },
+          { y: 0, opacity: 1, duration: 0.34, ease: 'power2.out', clearProps: 'transform,opacity' },
+        );
+      }
+      if (formRef.current) {
+        gsap
+          .timeline({ overwrite: 'auto' })
+          .to(formRef.current, { x: -3, duration: 0.08, ease: 'sine.inOut' })
+          .to(formRef.current, { x: 3, duration: 0.08, ease: 'sine.inOut' })
+          .to(formRef.current, { x: -2, duration: 0.07, ease: 'sine.inOut' })
+          .to(formRef.current, { x: 0, duration: 0.08, ease: 'power2.out', clearProps: 'transform' });
+      }
+    },
+    { dependencies: [errorTick, branded] },
+  );
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+
+    if (branded) {
+      const validation = validateLoginFields(email, password);
+      if (validation.email || validation.password) {
+        setFieldErrors(validation);
+        setAuthError(validation.email || validation.password || null);
+        setErrorTick((t) => t + 1);
+        return;
+      }
+      setFieldErrors({});
+    }
+
     setIsLoading(true);
 
     try {
-      // Fluxo cookie-only: POST /auth/login grava os cookies httpOnly e devolve
-      // apenas { user }. O AuthContext hidrata a sessão (user + /users/me).
       const result = await login(email.trim(), password, adultConfirmed);
 
       if (!result.success) {
         if (result.errorCode === 'AUTH_ADULT_ELIGIBILITY_REQUIRED') setNeedsAgeConfirmation(true);
-        // C3 (Lote 1): falha de login — inclusive falha de rede/conexão —
-        // é erro visível ao usuário. Nunca criar sessão local nem
-        // redirecionar ao dashboard sem autenticação real na API.
-        setAuthError(branded && result.errorCode === 'AUTH_INVALID_CREDENTIALS'
-          ? 'E-mail ou senha incorretos. Confira os dados ou redefina sua senha.'
-          : result.error || 'Falha ao autenticar.');
+        setAuthError(
+          branded && result.errorCode === 'AUTH_INVALID_CREDENTIALS'
+            ? 'E-mail ou senha incorretos. Confira os dados ou redefina sua senha.'
+            : result.error || 'Falha ao autenticar.',
+        );
+        setErrorTick((t) => t + 1);
         return;
       }
 
@@ -123,41 +217,43 @@ export default function AuthView({ onAuth }: AuthViewProps) {
         name: result.user?.name || email.split('@')[0] || 'Desenvolvedor',
         role: result.user?.role || 'student',
       });
-    } catch (err: any) {
-      setAuthError(err?.message || 'Falha ao autenticar.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Falha ao autenticar.';
+      setAuthError(message);
+      setErrorTick((t) => t + 1);
     } finally {
       setIsLoading(false);
     }
   };
 
+  const errorBannerId = `${fieldId}-auth-error`;
+
   const content = (
     <>
       {branded ? (
         <div className={styles.intro}>
-          <p className={styles.tag}>Acesso à plataforma</p>
           <h1>Entre na Nexus Code</h1>
-          <p className={styles.description}>Acesse sua conta para continuar de onde parou.</p>
+          <p className={styles.description}>Entre com seu e-mail ou conta vinculada.</p>
         </div>
       ) : (
-        <div className="flex items-center justify-between pb-6 mb-6 border-b border-border-subtle">
-          <div>
-            <span className="font-code text-xs text-secondary font-bold uppercase tracking-wider block mb-1">
-              Acesso à Plataforma
-            </span>
-            <h1 className="font-headline text-headline-sm font-bold text-white">
-              Bem-vindo de volta, dev
-            </h1>
-          </div>
-          <div className="w-8 h-8 rounded-full bg-dark-surface-container flex items-center justify-center text-secondary border border-border-subtle">
-            <MaterialIcon name="lock_open" className="text-[18px]" />
-          </div>
+        <div className="pb-6 mb-6 border-b border-border-subtle">
+          <h1 className="font-headline text-headline-sm font-bold text-white">Entrar na Nexus Code</h1>
+          <p className="text-xs text-dark-on-surface-variant mt-1">Entre com seu e-mail ou conta vinculada.</p>
         </div>
       )}
 
       {authError && (
-        <div role="alert" className={branded ? styles.error : 'mb-5 p-3.5 rounded-lg bg-red-950/40 border border-red-800/50 text-red-300 text-xs flex items-center gap-2.5 animate-fadeIn'}>
-          <span aria-hidden="true">⚠️</span>
-          <span>{authError}</span>
+        <div
+          ref={alertRef}
+          id={errorBannerId}
+          role="alert"
+          className={
+            branded
+              ? styles.error
+              : 'mb-5 p-3.5 rounded-lg bg-red-950/40 border border-red-800/50 text-red-300 text-xs'
+          }
+        >
+          {authError}
         </div>
       )}
 
@@ -176,9 +272,12 @@ export default function AuthView({ onAuth }: AuthViewProps) {
         </>
       )}
 
-      <form method="post" onSubmit={handleLogin} className={branded ? styles.form : 'space-y-4'}>
+      <form ref={formRef} method="post" noValidate={branded} onSubmit={handleLogin} className={branded ? styles.form : 'space-y-4'}>
         <div className={branded ? styles.field : undefined}>
-          <label htmlFor={`${fieldId}-email`} className={branded ? undefined : 'block font-label text-xs font-semibold text-white mb-1.5'}>
+          <label
+            htmlFor={`${fieldId}-email`}
+            className={branded ? undefined : 'block font-label text-xs font-semibold text-white mb-1.5'}
+          >
             E-mail
           </label>
           <input
@@ -186,8 +285,13 @@ export default function AuthView({ onAuth }: AuthViewProps) {
             type="email"
             autoComplete="username"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }}
             placeholder="seu.email@exemplo.com"
+            aria-invalid={branded ? Boolean(fieldErrors.email || authError) : undefined}
+            aria-describedby={branded && authError ? errorBannerId : undefined}
             required
             className={branded ? styles.input : legacyInput}
           />
@@ -195,27 +299,60 @@ export default function AuthView({ onAuth }: AuthViewProps) {
 
         <div className={branded ? styles.field : undefined}>
           <div className={branded ? styles.fieldHeader : 'flex items-center justify-between mb-1.5'}>
-            <label htmlFor={`${fieldId}-password`} className={branded ? undefined : 'font-label text-xs font-semibold text-white'}>Senha</label>
-            <button
-              type="button"
-              aria-controls={`${fieldId}-password`}
-              onClick={() => setShowPassword(!showPassword)}
-              className={branded ? styles.reveal : 'text-[11px] text-dark-on-surface-variant hover:text-white'}
-              aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+            <label
+              htmlFor={`${fieldId}-password`}
+              className={branded ? undefined : 'font-label text-xs font-semibold text-white'}
             >
-              {showPassword ? 'Ocultar' : 'Mostrar'}
-            </button>
+              Senha
+            </label>
           </div>
-          <input
-            id={`${fieldId}-password`}
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Sua senha"
-            required
-            className={branded ? styles.input : legacyInput}
-          />
+          {branded ? (
+            <div className={styles.passwordWrap}>
+              <input
+                id={`${fieldId}-password`}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }}
+                placeholder="Sua senha"
+                aria-invalid={Boolean(fieldErrors.password || authError)}
+                aria-describedby={authError ? errorBannerId : undefined}
+                required
+                className={`${styles.input} ${styles.passwordInput}`}
+              />
+              <PasswordToggleButton
+                controlsId={`${fieldId}-password`}
+                visible={showPassword}
+                onToggle={() => setShowPassword(!showPassword)}
+                className={styles.passwordToggleBtn}
+              />
+            </div>
+          ) : (
+            <div className="relative">
+              <input
+                id={`${fieldId}-password`}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }}
+                placeholder="Sua senha"
+                required
+                className={`${legacyInput} pr-12`}
+              />
+              <PasswordToggleButton
+                controlsId={`${fieldId}-password`}
+                visible={showPassword}
+                onToggle={() => setShowPassword(!showPassword)}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/[0.07] hover:text-white aria-pressed:text-[#a78bfa] focus-visible:outline-2 focus-visible:outline-[#a78bfa]"
+              />
+            </div>
+          )}
           {branded && (
             <Link href="/recuperar-senha" className={styles.helpLink} onNavigate={() => prefillRecoveryEmail(email)}>
               Esqueci minha senha
@@ -224,7 +361,11 @@ export default function AuthView({ onAuth }: AuthViewProps) {
         </div>
 
         {(!branded || needsAgeConfirmation) && (
-          <label className={branded ? styles.consent : 'flex items-start gap-2.5 text-xs leading-relaxed text-dark-on-surface-variant'}>
+          <label
+            className={
+              branded ? styles.consent : 'flex items-start gap-2.5 text-xs leading-relaxed text-dark-on-surface-variant'
+            }
+          >
             <input
               type="checkbox"
               checked={adultConfirmed}
@@ -233,7 +374,12 @@ export default function AuthView({ onAuth }: AuthViewProps) {
             />
             <span>
               Confirmo que tenho 18 anos ou mais para participar do alfa externo.{' '}
-              <Link href="/politica-de-idade" target="_blank" rel="noopener noreferrer" className={branded ? undefined : 'text-primary underline'}>
+              <Link
+                href="/politica-de-idade"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={branded ? undefined : 'text-primary underline'}
+              >
                 Política de idade
               </Link>
             </span>
@@ -244,10 +390,13 @@ export default function AuthView({ onAuth }: AuthViewProps) {
           type="submit"
           disabled={isLoading}
           aria-busy={isLoading}
-          className={branded ? styles.primary : 'w-full py-3 bg-primary hover:bg-dark-primary text-white font-label text-sm font-bold rounded transition-all shadow-lg shadow-primary/30 flex items-center justify-center gap-2 mt-4 disabled:opacity-50'}
+          className={
+            branded
+              ? styles.primary
+              : 'w-full py-3 bg-primary hover:bg-dark-primary text-white font-label text-sm font-bold rounded transition-colors flex items-center justify-center gap-2 mt-4 disabled:opacity-50'
+          }
         >
-          <span>{isLoading ? 'Entrando…' : branded ? 'Entrar' : 'Entrar no jogo'}</span>
-          {!isLoading && <MaterialIcon name="arrow_forward" className="text-[18px]" />}
+          <span>{isLoading ? 'Entrando…' : 'Entrar'}</span>
         </button>
       </form>
 
@@ -258,28 +407,29 @@ export default function AuthView({ onAuth }: AuthViewProps) {
   if (branded) return <AuthLayout mode="login">{content}</AuthLayout>;
 
   return (
-    <div className="min-h-screen bg-dark-surface text-dark-on-surface font-body antialiased flex flex-col justify-between code-grid">
+    <div className="min-h-screen bg-dark-surface text-dark-on-surface font-body antialiased flex flex-col justify-between">
       <header className="h-20 px-8 flex items-center justify-between">
         <Logo />
         <div className="text-body-sm text-dark-on-surface-variant font-label">
           Não tem conta?{' '}
           <Link href="/register" className="text-primary hover:text-dark-primary font-semibold ml-1">
-            Começar grátis
+            Criar conta
           </Link>
         </div>
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md bg-dark-surface-container-low border border-border-strong rounded-xl p-8 shadow-2xl relative">
+        <div className="w-full max-w-md bg-dark-surface-container-low border border-border-strong rounded-xl p-8 relative">
           {content}
         </div>
       </main>
 
       <footer className="h-16 border-t border-border-subtle px-8 flex items-center justify-center text-xs font-code text-dark-on-surface-variant">
-        © 2026 Nexus Code • Aprenda a programar de verdade, jogando.
+        © 2026 Nexus Code
       </footer>
     </div>
   );
 }
 
-const legacyInput = 'w-full px-3.5 py-2.5 bg-dark-surface-container border border-border-subtle focus:border-primary focus:ring-1 focus:ring-primary rounded text-white text-xs font-body outline-none transition-colors placeholder:text-dark-on-surface-variant/60';
+const legacyInput =
+  'w-full px-3.5 py-2.5 bg-dark-surface-container border border-border-subtle focus:border-primary focus:ring-1 focus:ring-primary rounded text-white text-xs font-body outline-none transition-colors placeholder:text-dark-on-surface-variant/60';

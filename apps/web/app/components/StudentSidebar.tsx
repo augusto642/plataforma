@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
 import { MaterialIcon } from './MaterialIcon';
@@ -25,6 +25,7 @@ interface NavGroup {
 
 export function StudentSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, logout } = useAuth();
   const {
     isCollapsed,
@@ -35,6 +36,19 @@ export function StudentSidebar() {
 
   const [customAvatar, setCustomAvatar] = React.useState<string | null>(null);
   const [customName, setCustomName] = React.useState<string | null>(null);
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      if (logout) await logout();
+    } finally {
+      closeMobile();
+      router.replace('/login');
+      setIsLoggingOut(false);
+    }
+  };
 
   React.useEffect(() => {
     const loadCustomProfile = () => {
@@ -350,11 +364,9 @@ export function StudentSidebar() {
 
               <button
                 type="button"
-                onClick={() => {
-                  if (logout) logout();
-                  else window.location.href = '/login';
-                }}
-                className="w-10 h-10 rounded-xl bg-[#07090E] hover:bg-[#F43F5E]/15 border border-[#1C2338] hover:border-[#F43F5E]/40 text-[#94A3B8] hover:text-[#F43F5E] flex items-center justify-center transition-colors cursor-pointer"
+                disabled={isLoggingOut}
+                onClick={handleLogout}
+                className="w-10 h-10 rounded-xl bg-[#07090E] hover:bg-[#F43F5E]/15 border border-[#1C2338] hover:border-[#F43F5E]/40 text-[#94A3B8] hover:text-[#F43F5E] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-60"
                 title="Sair da Plataforma"
                 aria-label="Sair da Plataforma"
               >
@@ -387,14 +399,12 @@ export function StudentSidebar() {
 
               <button
                 type="button"
-                onClick={() => {
-                  if (logout) logout();
-                  else window.location.href = '/login';
-                }}
-                className="w-full py-2 px-3 rounded-xl bg-[#07090E] hover:bg-[#F43F5E]/15 border border-[#1C2338] hover:border-[#F43F5E]/40 text-[#94A3B8] hover:text-[#F43F5E] text-xs font-mono font-medium flex items-center justify-center gap-2 transition-all cursor-pointer"
+                disabled={isLoggingOut}
+                onClick={handleLogout}
+                className="w-full py-2 px-3 rounded-xl bg-[#07090E] hover:bg-[#F43F5E]/15 border border-[#1C2338] hover:border-[#F43F5E]/40 text-[#94A3B8] hover:text-[#F43F5E] text-xs font-mono font-medium flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
               >
                 <MaterialIcon name="logout" className="text-[16px] text-[#94A3B8] group-hover:text-[#F43F5E] transition-colors" />
-                <span>Sair da Plataforma</span>
+                <span>{isLoggingOut ? 'Saindo...' : 'Sair da Plataforma'}</span>
               </button>
             </>
           )}

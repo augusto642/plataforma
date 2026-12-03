@@ -13,7 +13,16 @@ setup('authenticate', async ({ page }) => {
   await page.goto('/login');
   await page.fill('input[type="email"]', 'aluno@plataforma.local');
   await page.fill('input[type="password"]', 'aluno12345');
-  await page.click('button:has-text("Entrar na Plataforma")');
-  await expect(page).toHaveURL(/.*dashboard/);
+  await page.click('button[type="submit"]:has-text("Entrar")');
+  const adultCheckbox = page.locator('input[type="checkbox"]');
+  const needsAdultConfirm = await adultCheckbox
+    .waitFor({ state: 'visible', timeout: 4000 })
+    .then(() => true)
+    .catch(() => false);
+  if (needsAdultConfirm) {
+    await adultCheckbox.check();
+    await page.click('button[type="submit"]:has-text("Entrar")');
+  }
+  await expect(page).toHaveURL(/.*dashboard/, { timeout: 15000 });
   await page.context().storageState({ path: authFile });
 });

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { UserProfile } from '../types';
 import { AVATAR_PRESETS, BANNER_PRESETS } from '../data';
+import { isSafeProfileUrl } from '../utils';
 
 interface ProfileEditModalProps {
   isOpen: boolean;
@@ -27,6 +28,15 @@ export function ProfileEditModal({ isOpen, profile, onClose, onSave }: ProfileEd
   const [bannerUrl, setBannerUrl] = useState(profile.bannerUrl || '');
   const [bannerTheme, setBannerTheme] = useState(profile.bannerTheme || 'deep-obsidian');
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -37,23 +47,27 @@ export function ProfileEditModal({ isOpen, profile, onClose, onSave }: ProfileEd
       specialty,
       bio,
       location,
-      avatarUrl,
+      avatarUrl: isSafeProfileUrl(avatarUrl) ? avatarUrl.trim() : profile.avatarUrl,
       avatarPresetId,
-      bannerUrl,
+      bannerUrl: isSafeProfileUrl(bannerUrl) ? bannerUrl.trim() : profile.bannerUrl,
       bannerTheme
     });
     onClose();
   };
 
   const selectedBannerPreset = BANNER_PRESETS.find((b) => b.id === bannerTheme);
-  const previewBannerBackground = bannerUrl
-    ? `url(${bannerUrl}) center/cover no-repeat`
+  const safeBannerPreviewUrl = bannerUrl && isSafeProfileUrl(bannerUrl) ? bannerUrl.trim() : '';
+  const previewBannerBackground = safeBannerPreviewUrl
+    ? `url("${safeBannerPreviewUrl}") center/cover no-repeat`
     : selectedBannerPreset
     ? selectedBannerPreset.gradient
     : 'linear-gradient(135deg, #18112e 0%, #0d1e2e 50%, #09211d 100%)';
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Editar perfil do desenvolvedor"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -93,6 +107,8 @@ export function ProfileEditModal({ isOpen, profile, onClose, onSave }: ProfileEd
             </p>
           </div>
           <button
+            type="button"
+            aria-label="Fechar modal de edição"
             onClick={onClose}
             style={{
               background: '#16161D',
@@ -310,9 +326,9 @@ export function ProfileEditModal({ isOpen, profile, onClose, onSave }: ProfileEd
                       justifyContent: 'center'
                     }}
                   >
-                    {avatarUrl ? (
+                    {avatarUrl && isSafeProfileUrl(avatarUrl) ? (
                       <img
-                        src={avatarUrl}
+                        src={avatarUrl.trim()}
                         alt="Preview"
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />

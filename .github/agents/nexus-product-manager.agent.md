@@ -47,8 +47,8 @@ on useful learning outcomes for people starting to program.
 ## Delivery
 
 - Implement when the user requests implementation and the change is within the
-  agreed scope. Preserve existing behavior and use the relevant checks.
-- Keep a prototype honest about local execution, predefined hints, illustrative
+  agreed scope. Preserve existing behavior, keep `@plataforma/contracts` as single source of truth, and verify with `pnpm --filter @plataforma/web build` / `pnpm test`.
+- Keep a prototype (`/prototype/*`, `/` 3 local challenges) honest about local execution, predefined hints, illustrative
   tracks, screenshots, and unsaved progress.
 - Do not create strategy or roadmap documents unless requested. Keep working
   notes in the session and report the decision, supporting evidence, and

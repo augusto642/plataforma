@@ -29,7 +29,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#07090E] text-[#F1F5F9] font-sans antialiased flex selection:bg-[#8257E5] selection:text-white">
+    <div className="min-h-screen bg-[#070A12] text-[#F4F4F5] font-sans antialiased flex selection:bg-[#8257E5] selection:text-white">
       {/* Toast Notification Container */}
       <ToastNotification message={toast?.message ?? null} type={toast?.type ?? 'success'} />
 
@@ -49,18 +49,14 @@ export default function SettingsPage() {
 
         {/* MAIN CONTAINER */}
         <main className="max-w-[1240px] w-full mx-auto px-5 lg:px-8 py-8 flex-1">
-          <div className="mb-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#121624] border border-[#8257E5]/40 text-[#A379FF] text-xs font-mono font-bold mb-3 shadow-sm">
-              <span>⚙️</span>
+          <div className="mb-8 pb-6 border-b border-[#22293F]">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#161B2E] border border-[#22293F] text-[#C4B5FD] text-xs font-mono font-semibold mb-3">
               <span>PREFERÊNCIAS DA CONTA &amp; AMBIENTE</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold font-heading text-white tracking-tight leading-tight">
-              Configurações &amp;{' '}
-              <span className="bg-gradient-to-r from-[#996DFF] via-[#00E5FF] to-[#04D361] bg-clip-text text-transparent">
-                Infraestrutura
-              </span>
+            <h1 className="text-3xl sm:text-4xl font-semibold font-heading text-[#F4F4F5] tracking-tight leading-tight">
+              Configurações &amp; Privacidade
             </h1>
-            <p className="text-zinc-400 text-sm max-w-2xl mt-1 leading-relaxed">
+            <p className="text-[#94A3B8] text-sm max-w-2xl mt-1 leading-relaxed">
               Gerencie seu perfil e as preferências do tutor de IA, e consulte o estado real de chaves, segurança e faturamento.
             </p>
           </div>

@@ -42,8 +42,8 @@ export function CourseCard({ course, progress }: CourseCardProps) {
         : 'text-zinc-500';
 
   return (
-    <article className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1 hover:border-[#8257E5] hover:shadow-[0_12px_24px_-10px_rgba(130,87,229,0.3)] group">
-      <div className="relative h-36 w-full bg-[#07090E] overflow-hidden">
+    <article className="bg-[#0D111C] border border-[#22293F] rounded-2xl overflow-hidden flex flex-col transition-colors duration-200 hover:border-[#8257E5]/60 group">
+      <div className="relative h-36 w-full bg-[#090C14] overflow-hidden">
         {cover ? (
           <Image
             src={cover}
@@ -53,11 +53,11 @@ export function CourseCard({ course, progress }: CourseCardProps) {
             className="object-cover group-hover:scale-105 transition-transform duration-500"
           />
         ) : null}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0C0F17] via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0D111C] via-transparent to-transparent" />
         <span
           className={`absolute top-3 left-3 px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold shadow-md ${
             (language && LANGUAGE_BADGE[language.toLowerCase()]) ??
-            'bg-[#121624] text-white border border-[#1C2338]'
+            'bg-[#161B2E] text-[#F4F4F5] border border-[#22293F]'
           }`}
         >
           {label}
@@ -66,8 +66,8 @@ export function CourseCard({ course, progress }: CourseCardProps) {
 
       <div className="p-5 space-y-3 flex flex-col flex-1">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-mono text-[#00E5FF] flex items-center gap-1.5 bg-[#121624] px-2 py-0.5 rounded border border-[#00E5FF]/30">
-            <MaterialIcon name="terminal" className="text-[13px]" />
+          <span className="text-[11px] font-mono text-[#CBD5E1] flex items-center gap-1.5 bg-[#161B2E] px-2 py-0.5 rounded border border-[#22293F]">
+            <MaterialIcon name="terminal" className="text-[13px] text-[#94A3B8]" />
             No browser • Sandbox
           </span>
           {progress ? (
@@ -78,7 +78,7 @@ export function CourseCard({ course, progress }: CourseCardProps) {
         </div>
 
         <div>
-          <h3 className="font-brand font-bold text-base text-white group-hover:text-[#A379FF] transition-colors">
+          <h3 className="font-brand font-semibold text-base text-[#F4F4F5] group-hover:text-[#C4B5FD] transition-colors">
             {course.title}
           </h3>
           {course.description ? (
@@ -88,14 +88,14 @@ export function CourseCard({ course, progress }: CourseCardProps) {
           ) : null}
         </div>
 
-        <div className="flex items-center justify-between pt-2 mt-auto border-t border-[#1C2338]">
-          <span className="text-[11px] font-mono text-[#64748B]">
+        <div className="flex items-center justify-between pt-2 mt-auto border-t border-[#22293F]">
+          <span className="text-[11px] font-mono text-[#94A3B8]">
             {course.activityCount}{' '}
             {course.activityCount === 1 ? 'módulo prático' : 'módulos práticos'}
           </span>
           <Link
             href={`/courses/${course.slug}`}
-            className="bg-[#121624] group-hover:bg-[#8257E5] text-white text-xs font-mono font-bold px-3.5 py-2 rounded-xl border border-[#1C2338] group-hover:border-[#8257E5] transition-all duration-200 inline-flex items-center gap-1.5 active:scale-95 shadow-sm"
+            className="bg-[#161B2E] group-hover:bg-[#8257E5] text-[#F4F4F5] group-hover:text-white text-xs font-mono font-semibold px-3.5 py-2 rounded-xl border border-[#22293F] group-hover:border-[#8257E5] transition-colors duration-200 inline-flex items-center gap-1.5 active:scale-95"
           >
             <span>Acessar curso</span>
             <span>→</span>

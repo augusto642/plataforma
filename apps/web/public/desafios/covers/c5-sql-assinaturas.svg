@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="210" viewBox="0 0 600 210" fill="none">
+  <defs>
+    <linearGradient id="bg-c5" x1="0" y1="0" x2="600" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="100%" stop-color="#0D1C18"/>
+    </linearGradient>
+    <radialGradient id="glow-c5" cx="0.75" cy="0.35" r="0.6">
+      <stop offset="0%" stop-color="#04D361" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#04D361" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#bg-c5)"/>
+  <rect width="600" height="210" fill="url(#glow-c5)"/>
+  <rect x="28" y="28" width="544" height="154" rx="12" fill="#0C111D" stroke="#22293F"/>
+  <text x="48" y="58" fill="#04D361" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="700">POSTGRESQL · ZERO N+1</text>
+  <rect x="48" y="76" width="190" height="52" rx="8" fill="#090C14" stroke="#38BDF8" stroke-opacity="0.6"/>
+  <text x="143" y="99" text-anchor="middle" fill="#BAE6FD" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">tenants</text>
+  <text x="143" y="117" text-anchor="middle" fill="#64748B" font-family="JetBrains Mono, Consolas, monospace" font-size="11">PK: id</text>
+  <path d="M238 102H318" stroke="#04D361" stroke-width="2"/>
+  <text x="278" y="94" text-anchor="middle" fill="#04D361" font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700">JOIN IDX</text>
+  <rect x="318" y="76" width="234" height="52" rx="8" fill="#090C14" stroke="#04D361" stroke-opacity="0.6"/>
+  <text x="435" y="99" text-anchor="middle" fill="#86EFAC" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">subscriptions</text>
+  <text x="435" y="117" text-anchor="middle" fill="#94A3B8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">WHERE status = 'ACTIVE'</text>
+  <text x="48" y="160" fill="#94A3B8" font-family="JetBrains Mono, Consolas, monospace" font-size="12">1 query · Index Only Scan · 2.1ms</text>
+</svg>

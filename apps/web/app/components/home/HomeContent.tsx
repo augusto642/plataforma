@@ -12,14 +12,15 @@ export default function HomeContent() {
   <div className="wrap">
     <header className="header">
       <a className="logo" href="#inicio" aria-label="Nexus Code — início"><img src="/nexus-home/logo.svg" alt="Nexus Code" width={165} height={40} /></a>
-      <nav className="nav" aria-label="Seções da página"><a href="#tutoria">Tutoria</a><a href="#trilha">Trilha de estudos</a><a href="#planos">Planos</a><a href="#torre">Torre</a><a href="#duvidas">Dúvidas</a></nav>
+      <nav className="nav" aria-label="Seções da página"><a href="#sandbox">Desafio</a><a href="#tutoria">Tutoria</a><a href="#trilha">Trilha de estudos</a><a href="#torre">Torre</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav>
       <div className="header-actions"><Link className="login" href="/login">Entrar</Link><a className="btn" href="#sandbox">Testar desafio ↗</a></div>
     </header>
-    <nav className="mobile-nav" aria-label="Seções da página"><a href="#sandbox">Desafio</a><a href="#tutoria">Tutoria</a><a href="#trilha">Trilha de estudos</a><a href="#planos">Planos</a><a href="#torre">Torre</a><a href="#entrevistas">Entrevistas</a></nav>
+    <nav className="mobile-nav" aria-label="Seções da página"><a href="#sandbox">Desafio</a><a href="#tutoria">Tutoria</a><a href="#trilha">Trilha de estudos</a><a href="#torre">Torre</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav>
     <main id="conteudo" tabIndex={-1}>
       <div id="inicio">
         <section className="hero hero--immersive" id="hero-stage" aria-labelledby="titulo">
           <div className="hero-copy hero-copy--immersive">
+            <span className="label mono">JavaScript no navegador · 3 desafios</span>
             <h1 id="titulo">Aprenda programação.<span>Escreva. Teste. Entenda.</span></h1>
             <p className="hero-benefits">Resolva um exercício de JavaScript, confira os testes e use as pistas se travar.</p>
             <div className="hero-actions"><a className="btn" href="#sandbox-code">Resolver meu primeiro desafio <span aria-hidden="true">↗</span></a></div>
@@ -39,7 +40,7 @@ export default function HomeContent() {
         <section className="practice-section" id="sandbox" tabIndex={-1} aria-labelledby="pratica-titulo">
           <div className="practice-heading"><h2 id="pratica-titulo">Seu primeiro desafio</h2><p>Altere o cálculo e execute os testes para conferir a resposta.</p></div>
           <div className="practice-window" aria-label="Desafio interativo de programação">
-            <div className="window-bar mono"><label className="window-identity challenge-select"><span className="sr-only">Escolher desafio</span><select id="sandbox-challenge" disabled defaultValue="dobro"><option value="dobro">Dobro</option><option value="conversao">Minutos em segundos</option><option value="maioridade">Maioridade</option></select></label></div>
+            <div className="window-bar mono"><label className="window-identity challenge-select"><span className="sr-only">Escolher desafio</span><select id="sandbox-challenge" disabled defaultValue="dobro"><option value="dobro">Dobro</option><option value="conversao">Minutos em segundos</option><option value="maioridade">Maioridade</option></select></label><span className="window-meta">Sem cadastro · navegador</span></div>
             <div className="challenge"><h2 id="sandbox-title">Devolva o dobro.</h2><p><code>valor</code><span id="sandbox-instructions"> é o número recebido. Ajuste o cálculo para devolver o dobro:</span> <strong id="sandbox-example">4 → 8</strong>.</p><p className="challenge-skill"><span className="mono">Foco</span><span id="sandbox-focus" aria-live="polite">Operações · multiplique por 2; confira positivo, zero e negativo.</span></p></div>
             <form className="try-challenge" id="try-challenge">
               <div className="sandbox-modes" role="group" aria-label="Como você quer resolver?"><button type="button" id="sandbox-mode-code" aria-pressed="true" aria-controls="sandbox-code" disabled>Editar código</button><button type="button" id="sandbox-mode-guided" aria-pressed="false" aria-controls="sandbox-guide" disabled>Montar com ajuda</button></div>

@@ -47,7 +47,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrengthInfo
       hasSpecial,
       score,
       level: 1,
-      text: 'Senha Fraca (vulnerável)',
+      text: 'Senha fraca',
       textColorClass: 'text-[#F43F5E]',
       barColorClass: 'bg-[#F43F5E] shadow-[0_0_8px_rgba(244,63,94,0.45)]',
     };
@@ -61,7 +61,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrengthInfo
       hasSpecial,
       score,
       level: 2,
-      text: 'Senha Média (aceitável)',
+      text: 'Senha média',
       textColorClass: 'text-[#F59E0B]',
       barColorClass: 'bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.45)]',
     };
@@ -75,7 +75,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrengthInfo
       hasSpecial,
       score,
       level: 3,
-      text: 'Senha Forte (segura)',
+      text: 'Senha forte',
       textColorClass: 'text-[#00E676]',
       barColorClass: 'bg-[#00E676] shadow-[0_0_8px_rgba(0,230,116,0.45)]',
     };
@@ -88,7 +88,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrengthInfo
     hasSpecial,
     score,
     level: 4,
-    text: 'Senha Imbatível ⚡',
+    text: 'Senha muito forte',
     textColorClass: 'text-[#00E5FF]',
     barColorClass: 'bg-[#00E5FF] shadow-[0_0_8px_rgba(0,229,255,0.5)]',
   };

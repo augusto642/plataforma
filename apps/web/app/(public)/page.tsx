@@ -1,15 +1,14 @@
-import HomeInteractions from '../components/home/HomeInteractions';
-import HomeContent from '../components/home/HomeContent';
+import { getLandingProps } from '../components/landing/landing-props';
 import { StructuredData } from '../components/landing/StructuredData';
-import '../components/home/home.css';
+import PrototypeClient from './prototype/hero-cta/PrototypeClient';
 
 export default function HomePage() {
+  const landingProps = getLandingProps();
+
   return (
     <>
-      <StructuredData includePlanOffer={false} />
-      <HomeInteractions>
-        <HomeContent />
-      </HomeInteractions>
+      <StructuredData includePlanOffer={true} />
+      <PrototypeClient isPrototypePreview={false} {...landingProps} />
     </>
   );
 }

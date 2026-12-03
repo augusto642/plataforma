@@ -1,32 +1,16 @@
 ---
 name: secrets-failfast
-description: Use when removing hardcoded secret defaults, adding fail-fast config validation at boot, and hardening Gitea credentials (random passwords, minimal token scopes). Não use para outras mudanças.
+description: Use when auditing or configuring secrets — fail-fast boot validation, zero hardcoded defaults, strong Gitea passwords, and Compose secret requirements.
+metadata:
+  version: "2.0.0"
+  platform: nexus-code
 ---
 
-# Skill: secrets-failfast
+# Secrets Fail-Fast Invariants
 
-## Objetivo
-
-Nenhum segredo com valor padrão previsível em código, compose ou seeds; o app **recusa subir** sem os segredos essenciais; contas Gitea com credenciais fortes e escopos mínimos.
-
-## Regras
-
-1. **Remover todos os defaults de segredo**:
-   - `jwt.strategy.ts` e `auth.service.ts`: remover `'dev_access_secret_change_me'`; lançar ConfigError claro se ausente.
-   - `docker-compose.yml`: não deixar fallback de JWT (a integração com `.env` é do orquestrador — **você não edita compose**; apenas remova defaults do código).
-2. **Validação de configuração no boot** (config module): exigir `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, e, quando `GITEA_ENABLED != 'false'`, `GITEA_TOKEN` e `GITEA_WEBHOOK_SECRET`. Regra: `NODE_ENV === 'test'` dispensa (para testes unitários), mas **nenhum outro ambiente** tolera ausência. Função exportada e pura (ex.: `validateRequiredSecrets(env)`) para ser testável em unit test.
-3. **Gitea device passwords**: `gitea.service.ts` — nunca `Student@123456` padrão. Gerar senha aleatória (crypto.randomBytes(24).toString('base64url')) por aluno, com `must_change_password: true`. Se a operação falhar, logar sem expor a senha.
-4. **Logs**: não imprimir senhas/tokens em stdout (revisar `seed-gitea.mjs` — mas seed é do orquestrador; aqui: revisar `gitea.service.ts`).
-5. **Não remover** comportamento funcional existente (criação de user/repo/hook).
-
-## Testes obrigatórios
-
-1. Unit: `validateRequiredSecrets({})` lança; com só `JWT_ACCESS_SECRET` lança; com todos + `NODE_ENV=test` passa.
-2. Grep para `change_me`/`Student@123456`/`admin12345`/`bot12345` em `apps/api/src` → zero.
-3. Unit: senha gerada difere entre chamadas e tem comprimento ≥ 24.
-
-## Critérios de aceite
-
-- `apps/api/src` não contém nenhum segredo literal.
-- Boot com env incompleto falha com mensagem nomeando a variável faltante.
-- Testes acima verdes.
+## Rules
+1. **Zero Hardcoded Defaults:** Never commit or fall back to literal/placeholder secrets (`change_me`, `Student@123456`, etc.) in `apps/api/src`, `apps/web`, or `docker-compose.yml`.
+2. **Fail-Fast Boot Validation:** Outside `NODE_ENV=test`, API boot must fail if required secrets are missing or placeholders: `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CERTIFICATE_HMAC_SECRET`, `GITEA_WEBHOOK_SECRET`, `BILLING_WEBHOOK_SECRET`, valid `DATABASE_URL` / `REDIS_URL`, and `GITEA_TOKEN` when `GITEA_ENABLED !== 'false'`. Keep validation pure and unit-tested.
+3. **Production Compose & Workers:** `docker-compose.yml` requires `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `METRICS_TOKEN` (for `monitoring` profile), and `docker-compose.piston-worker.yml` requires `PISTON_AUTH_TOKEN` (compared in constant time).
+4. **Gitea Credentials:** Generate random per-student passwords (`crypto.randomBytes(24).toString('base64url')`) with `must_change_password: true`; never log passwords or tokens.
+5. **Verification:** Run `pnpm --filter @plataforma/api test -- --runTestsByPath src/auth` and `docker compose config -q`.

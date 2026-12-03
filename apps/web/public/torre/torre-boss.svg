@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="210" viewBox="0 0 600 210" fill="none">
+  <defs>
+    <linearGradient id="bg-t1" x1="0" y1="0" x2="600" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="100%" stop-color="#191124"/>
+    </linearGradient>
+    <radialGradient id="glow-t1" cx="0.72" cy="0.45" r="0.55">
+      <stop offset="0%" stop-color="#FFA116" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFA116" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-t2" cx="0.25" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#04D361" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#04D361" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#bg-t1)"/>
+  <rect width="600" height="210" fill="url(#glow-t1)"/>
+  <rect width="600" height="210" fill="url(#glow-t2)"/>
+  <rect x="28" y="24" width="544" height="162" rx="12" fill="#0C111D" stroke="#22293F"/>
+  <rect x="52" y="48" width="176" height="114" rx="10" fill="#0B1E18" stroke="#04D361" stroke-opacity="0.55"/>
+  <circle cx="140" cy="88" r="22" fill="#0D2F24" stroke="#04D361" stroke-width="1.8"/>
+  <text x="140" y="93" text-anchor="middle" fill="#04D361" font-family="JetBrains Mono, Consolas, monospace" font-size="14" font-weight="700">{ }</text>
+  <text x="140" y="130" text-anchor="middle" fill="#F4F4F5" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700">Alexandre</text>
+  <text x="140" y="148" text-anchor="middle" fill="#04D361" font-family="JetBrains Mono, Consolas, monospace" font-size="11">CLÁUSULA DE GUARDA</text>
+
+  <path d="M240 105H360" stroke="#8257E5" stroke-width="2" stroke-dasharray="5 5"/>
+  <circle cx="300" cy="105" r="18" fill="#17122D" stroke="#8257E5" stroke-width="1.6"/>
+  <text x="300" y="109" text-anchor="middle" fill="#C4B5FD" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">VS</text>
+
+  <rect x="372" y="48" width="176" height="114" rx="10" fill="#211610" stroke="#FFA116" stroke-opacity="0.6"/>
+  <polygon points="460,64 482,82 474,108 446,108 438,82" fill="#2F1E12" stroke="#FFA116" stroke-width="1.8"/>
+  <text x="460" y="93" text-anchor="middle" fill="#FFA116" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">!</text>
+  <text x="460" y="130" text-anchor="middle" fill="#F4F4F5" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700">Guardião Casa 7</text>
+  <text x="460" y="148" text-anchor="middle" fill="#FFA116" font-family="JetBrains Mono, Consolas, monospace" font-size="11">EDGE CASES · 100 HP</text>
+</svg>

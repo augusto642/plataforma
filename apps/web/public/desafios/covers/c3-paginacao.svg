@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="210" viewBox="0 0 600 210" fill="none">
+  <defs>
+    <linearGradient id="bg-c3" x1="0" y1="0" x2="600" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="100%" stop-color="#0E1829"/>
+    </linearGradient>
+    <radialGradient id="glow-c3" cx="0.8" cy="0.3" r="0.6">
+      <stop offset="0%" stop-color="#3178C6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#3178C6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#bg-c3)"/>
+  <rect width="600" height="210" fill="url(#glow-c3)"/>
+  <rect x="28" y="28" width="544" height="154" rx="12" fill="#0C111D" stroke="#22293F"/>
+  <text x="48" y="58" fill="#60A5FA" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="700">TYPESCRIPT · DISCRIMINATED UNION</text>
+  <rect x="48" y="74" width="242" height="86" rx="8" fill="#090C14" stroke="#3178C6" stroke-opacity="0.6"/>
+  <text x="64" y="98" fill="#93C5FD" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">ok: true</text>
+  <text x="64" y="120" fill="#CBD5E1" font-family="JetBrains Mono, Consolas, monospace" font-size="12">items: T[]</text>
+  <text x="64" y="142" fill="#04D361" font-family="JetBrains Mono, Consolas, monospace" font-size="12">nextCursor: string | null</text>
+  <rect x="310" y="74" width="242" height="86" rx="8" fill="#090C14" stroke="#F75A68" stroke-opacity="0.55"/>
+  <text x="326" y="98" fill="#FCA5A5" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">ok: false</text>
+  <text x="326" y="120" fill="#CBD5E1" font-family="JetBrains Mono, Consolas, monospace" font-size="12">code: 400 | 422</text>
+  <text x="326" y="142" fill="#94A3B8" font-family="JetBrains Mono, Consolas, monospace" font-size="12">reason: string</text>
+</svg>

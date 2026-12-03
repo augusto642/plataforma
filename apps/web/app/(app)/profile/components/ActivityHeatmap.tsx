@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, type KeyboardEvent } from 'react';
 
 interface DayData {
   date: string;
@@ -13,14 +13,17 @@ interface ActivityHeatmapProps {
   onDayClick: (day: DayData) => void;
 }
 
+const HEATMAP_ROWS = 7;
+
 export function ActivityHeatmap({ onDayClick }: ActivityHeatmapProps) {
   const [hoveredDay, setHoveredDay] = useState<{
     day: DayData;
     x: number;
     y: number;
   } | null>(null);
+  const [activeIdx, setActiveIdx] = useState(363);
+  const cellRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  // Gerar dados dos últimos 364 dias (52 semanas)
   const days: DayData[] = useMemo(() => {
     const list: DayData[] = [];
     const baseDate = new Date('2026-09-08');
@@ -29,11 +32,9 @@ export function ActivityHeatmap({ onDayClick }: ActivityHeatmapProps) {
       const d = new Date(baseDate);
       d.setDate(d.getDate() - i);
 
-      // Simulação com padrão orgânico de streaks e commits
       let level = 0;
       let count = 0;
       const isStreakPeriod = i < 48;
-      // Deterministic seed based on day index
       const seed = Math.sin(i * 997) * 10000;
       const rand = seed - Math.floor(seed);
 
@@ -69,121 +70,141 @@ export function ActivityHeatmap({ onDayClick }: ActivityHeatmapProps) {
 
       list.push({
         date: d.toISOString().split('T')[0],
-        formattedDate: d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }),
+        formattedDate: d.toLocaleDateString('pt-BR', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
         count,
-        level
+        level,
       });
     }
 
     return list;
   }, []);
 
-  const getCellColor = (level: number) => {
+  const getCellClass = (level: number) => {
     switch (level) {
       case 1:
-        return '#0e4429';
+        return 'bg-[#0E4429]';
       case 2:
-        return '#006d32';
+        return 'bg-[#006D32]';
       case 3:
-        return '#26a641';
+        return 'bg-[#04D361]/75';
       case 4:
-        return '#39d353';
+        return 'bg-[#04D361]';
       default:
-        return '#14141c';
+        return 'bg-[#121829]';
+    }
+  };
+
+  const handleCellKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIdx: number | null = null;
+    let handled = false;
+    if (e.key === 'ArrowDown') {
+      nextIdx = Math.min(days.length - 1, idx + 1);
+      handled = true;
+    } else if (e.key === 'ArrowUp') {
+      nextIdx = Math.max(0, idx - 1);
+      handled = true;
+    } else if (e.key === 'ArrowRight') {
+      nextIdx = idx + HEATMAP_ROWS < days.length ? idx + HEATMAP_ROWS : null;
+      handled = true;
+    } else if (e.key === 'ArrowLeft') {
+      nextIdx = idx - HEATMAP_ROWS >= 0 ? idx - HEATMAP_ROWS : null;
+      handled = true;
+    } else if (e.key === 'Home') {
+      nextIdx = 0;
+      handled = true;
+    } else if (e.key === 'End') {
+      nextIdx = days.length - 1;
+      handled = true;
+    } else if (e.key === 'Escape') {
+      setHoveredDay(null);
+      return;
+    }
+    if (!handled) return;
+    e.preventDefault();
+    if (nextIdx !== null) {
+      setActiveIdx(nextIdx);
+      cellRefs.current[nextIdx]?.focus();
     }
   };
 
   return (
-    <div
-      style={{
-        background: '#101015',
-        border: '1px solid #262630',
-        borderRadius: '16px',
-        padding: '24px',
-        marginBottom: '24px',
-        position: 'relative'
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-          marginBottom: '16px'
-        }}
-      >
+    <section className="relative rounded-2xl border border-[#16203A] bg-[#0B1021] p-5 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3
-            style={{
-              fontSize: '16px',
-              fontWeight: 700,
-              color: '#FFF',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              margin: 0
-            }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#04D361" strokeWidth="2">
+          <h3 className="flex items-center gap-2 text-base font-bold text-white">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#04D361" strokeWidth="2">
               <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
               <line x1="16" y1="2" x2="16" y2="6" />
               <line x1="8" y1="2" x2="8" y2="6" />
               <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
-            Atividade Contínua de Código (365 Dias)
+            <span>Atividade Contínua de Código (365 Dias)</span>
           </h3>
-          <p style={{ fontSize: '13px', color: '#A1A1AA', marginTop: '2px', margin: 0 }}>
-            1.482 commits e desafios resolvidos no último ano
+          <p aria-live="polite" className="mt-0.5 font-mono text-xs text-[#94A3B8]">
+            {hoveredDay
+              ? `${hoveredDay.day.count} contribuições em ${hoveredDay.day.formattedDate}`
+              : '1.482 commits e desafios resolvidos no último ano'}
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <div style={{ fontSize: '13px', color: '#A1A1AA' }}>
-            <span>Streak Atual: </span>
-            <strong style={{ color: '#FFA116' }}>48 dias 🔥</strong>
+        <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-[#94A3B8]">
+          <div>
+            <span>Streak atual: </span>
+            <strong className="text-[#FFA116]">48 dias</strong>
           </div>
-          <div style={{ fontSize: '13px', color: '#A1A1AA' }}>
-            <span>Maior Streak: </span>
-            <strong style={{ color: '#FFF' }}>120 dias ⚡</strong>
+          <div>
+            <span>Recorde: </span>
+            <strong className="text-white">120 dias</strong>
           </div>
         </div>
       </div>
 
       {/* HEATMAP GRID */}
-      <div style={{ overflowX: 'auto', paddingBottom: '8px' }}>
+      <div className="overflow-x-auto pb-2">
         <div
-          style={{
-            display: 'grid',
-            gridAutoFlow: 'column',
-            gridTemplateRows: 'repeat(7, 12px)',
-            gap: '4px',
-            width: 'max-content'
-          }}
+          className="grid w-full min-w-[680px] grid-flow-col gap-1"
+          style={{ gridTemplateRows: 'repeat(7, minmax(11px, 1fr))' }}
         >
           {days.map((day, idx) => (
-            <div
-              key={idx}
-              onClick={() => onDayClick(day)}
+            <button
+              key={day.date}
+              ref={(el) => {
+                cellRefs.current[idx] = el;
+              }}
+              type="button"
+              tabIndex={idx === activeIdx ? 0 : -1}
+              aria-label={`${day.count} contribuições em ${day.formattedDate}`}
+              onClick={() => {
+                setActiveIdx(idx);
+                onDayClick(day);
+              }}
+              onKeyDown={(e) => handleCellKeyDown(e, idx)}
+              onFocus={(e) => {
+                setActiveIdx(idx);
+                const rect = e.currentTarget.getBoundingClientRect();
+                setHoveredDay({
+                  day,
+                  x: rect.left + rect.width / 2,
+                  y: rect.top - 8,
+                });
+              }}
+              onBlur={() => setHoveredDay(null)}
               onMouseEnter={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
                 setHoveredDay({
                   day,
                   x: rect.left + rect.width / 2,
-                  y: rect.top - 8
+                  y: rect.top - 8,
                 });
               }}
               onMouseLeave={() => setHoveredDay(null)}
-              style={{
-                width: '12px',
-                height: '12px',
-                borderRadius: '3px',
-                backgroundColor: getCellColor(day.level),
-                cursor: 'pointer',
-                transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-                boxShadow: day.level === 4 ? '0 0 4px rgba(57, 211, 83, 0.4)' : undefined
-              }}
+              className={`aspect-square w-full min-w-[10px] rounded-[3px] transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF] cursor-pointer motion-reduce:hover:scale-100 motion-reduce:transition-none ${getCellClass(
+                day.level,
+              )}`}
             />
           ))}
         </div>
@@ -192,52 +213,27 @@ export function ActivityHeatmap({ onDayClick }: ActivityHeatmapProps) {
       {/* TOOLTIP FLUTUANTE */}
       {hoveredDay && (
         <div
-          style={{
-            position: 'fixed',
-            left: `${hoveredDay.x}px`,
-            top: `${hoveredDay.y}px`,
-            transform: 'translate(-50%, -100%)',
-            pointerEvents: 'none',
-            background: '#1F1F28',
-            border: '1px solid #262630',
-            color: '#FFFFFF',
-            padding: '6px 12px',
-            borderRadius: '6px',
-            fontSize: '12px',
-            fontWeight: 500,
-            boxShadow: '0 8px 20px rgba(0,0,0,0.8)',
-            zIndex: 9999,
-            whiteSpace: 'nowrap'
-          }}
+          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg border border-[#16203A] bg-[#070A12] px-3 py-1.5 font-mono text-xs text-white shadow-xl"
+          style={{ left: `${hoveredDay.x}px`, top: `${hoveredDay.y}px` }}
         >
-          <strong>{hoveredDay.day.count} contribuições</strong> em {hoveredDay.day.formattedDate}
+          <strong className="text-[#04D361]">{hoveredDay.day.count} contribuições</strong> em{' '}
+          {hoveredDay.day.formattedDate}
         </div>
       )}
 
       {/* HEATMAP LEGEND */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: '12px',
-          color: '#71717A',
-          marginTop: '14px',
-          paddingTop: '12px',
-          borderTop: '1px solid rgba(255, 255, 255, 0.05)'
-        }}
-      >
-        <span>Dica: Clique em qualquer dia para inspecionar os commits e resoluções</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#16203A] pt-3 font-mono text-[11px] text-[#64748B]">
+        <span>Clique em qualquer célula para inspecionar as entregas do dia</span>
+        <div className="flex items-center gap-1.5">
           <span>Menos</span>
-          <div style={{ width: '11px', height: '11px', borderRadius: '2px', background: '#14141c' }} />
-          <div style={{ width: '11px', height: '11px', borderRadius: '2px', background: '#0e4429' }} />
-          <div style={{ width: '11px', height: '11px', borderRadius: '2px', background: '#006d32' }} />
-          <div style={{ width: '11px', height: '11px', borderRadius: '2px', background: '#26a641' }} />
-          <div style={{ width: '11px', height: '11px', borderRadius: '2px', background: '#39d353' }} />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#121829]" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#0E4429]" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#006D32]" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#04D361]/75" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#04D361]" />
           <span>Mais</span>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -1,0 +1,26 @@
+@keyframes nexusPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.profile-enter {
+  animation: nexusPanelEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.profile-tab-panel {
+  animation: nexusPanelEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-enter,
+  .profile-tab-panel {
+    animation: none !important;
+    transform: none !important;
+  }
+}

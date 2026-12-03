@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" width="600" height="210">
+  <defs>
+    <linearGradient id="tsbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D111C"/>
+      <stop offset="100%" stop-color="#070A12"/>
+    </linearGradient>
+    <radialGradient id="tsglow" cx="18%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#3178C6" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#3178C6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="210" fill="url(#tsbg)"/>
+  <rect width="600" height="210" fill="url(#tsglow)"/>
+  <rect x="28" y="42" width="112" height="112" rx="18" fill="#3178C6"/>
+  <text x="124" y="136" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="800" font-size="56" fill="#FFFFFF">TS</text>
+  <rect x="166" y="34" width="406" height="130" rx="12" fill="#090C14" stroke="#22293F" stroke-width="1.5"/>
+  <circle cx="186" cy="52" r="4.5" fill="#F75A68"/>
+  <circle cx="200" cy="52" r="4.5" fill="#FFA116"/>
+  <circle cx="214" cy="52" r="4.5" fill="#04D361"/>
+  <text x="232" y="56" font-family="ui-monospace, monospace" font-size="12" fill="#94A3B8">contracts.ts</text>
+  <text x="184" y="88" font-family="ui-monospace, monospace" font-size="14" fill="#C4B5FD">interface <tspan fill="#38BDF8">ApiResponse</tspan><tspan fill="#94A3B8">&lt;T&gt; {</tspan></text>
+  <text x="198" y="112" font-family="ui-monospace, monospace" font-size="14" fill="#F4F4F5">status: <tspan fill="#04D361">200</tspan><tspan fill="#94A3B8"> | </tspan><tspan fill="#FFA116">400</tspan><tspan fill="#94A3B8">;</tspan></text>
+  <text x="198" y="136" font-family="ui-monospace, monospace" font-size="14" fill="#F4F4F5">data: <tspan fill="#38BDF8">T</tspan><tspan fill="#94A3B8">;</tspan></text>
+  <text x="184" y="156" font-family="ui-monospace, monospace" font-size="14" fill="#94A3B8">}</text>
+</svg>

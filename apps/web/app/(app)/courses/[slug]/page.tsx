@@ -218,7 +218,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
           actions={
             <Link
               href="/courses"
-              className="text-xs font-semibold text-zinc-400 hover:text-white flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#121624] border border-[#1C2338] hover:border-[#8257E5] transition-colors"
+              className="text-xs font-semibold text-[#94A3B8] hover:text-[#F4F4F5] flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#161B2E] border border-[#22293F] hover:border-[#8257E5]/60 transition-colors"
             >
               ← Voltar aos Cursos
             </Link>
@@ -227,30 +227,30 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
 
         <main className="max-w-[1240px] w-full mx-auto px-5 lg:px-8 py-8 space-y-8 flex-1">
         {state.kind === 'loading' && (
-          <div className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl p-8">
-            <p className="text-sm text-zinc-400">Carregando os dados reais do curso…</p>
+          <div className="bg-[#0D111C] border border-[#22293F] rounded-2xl p-8">
+            <p className="text-sm text-[#94A3B8]">Carregando os dados reais do curso…</p>
           </div>
         )}
 
         {state.kind === 'auth-error' && (
-          <div className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl p-8 space-y-4">
-            <h1 className="text-xl font-bold text-white font-heading">
+          <div className="bg-[#0D111C] border border-[#22293F] rounded-2xl p-8 space-y-4">
+            <h1 className="text-xl font-semibold text-[#F4F4F5] font-heading">
               Acesso aos módulos reservado para alunos inscritos
             </h1>
-            <p className="text-sm text-zinc-400 leading-relaxed max-w-2xl">
+            <p className="text-sm text-[#94A3B8] leading-relaxed max-w-2xl">
               Os laboratórios práticos e testes automatizados deste curso exigem uma sessão ativa de aluno.
               Entre na sua conta ou cadastre-se gratuitamente para começar agora.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/login"
-                className="px-5 py-2.5 rounded-xl bg-[#8257E5] hover:bg-[#996DFF] text-white font-bold text-xs transition-all"
+                className="px-5 py-2.5 rounded-xl bg-[#8257E5] hover:brightness-110 text-white font-semibold text-xs transition-all"
               >
                 Entrar na Conta
               </Link>
               <Link
                 href="/register"
-                className="px-5 py-2.5 rounded-xl bg-[#121624] border border-[#1C2338] hover:border-[#8257E5] text-white font-bold text-xs transition-all"
+                className="px-5 py-2.5 rounded-xl bg-[#161B2E] border border-[#22293F] hover:border-[#8257E5]/60 text-[#F4F4F5] font-semibold text-xs transition-all"
               >
                 Cadastrar Gratuitamente
               </Link>
@@ -259,14 +259,14 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
         )}
 
         {state.kind === 'not-found' && (
-          <div className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl p-8 space-y-3">
-            <h1 className="text-xl font-bold text-white font-heading">Curso não encontrado</h1>
-            <p className="text-sm text-zinc-400 leading-relaxed max-w-2xl">
+          <div className="bg-[#0D111C] border border-[#22293F] rounded-2xl p-8 space-y-3">
+            <h1 className="text-xl font-semibold text-[#F4F4F5] font-heading">Curso não encontrado</h1>
+            <p className="text-sm text-[#94A3B8] leading-relaxed max-w-2xl">
               Não existe um curso com o endereço “{slug}” no catálogo atual da plataforma.
             </p>
             <Link
               href="/courses"
-              className="inline-block px-5 py-2.5 rounded-xl bg-[#121624] border border-[#1C2338] hover:border-[#8257E5] text-white font-bold text-xs transition-all"
+              className="inline-block px-5 py-2.5 rounded-xl bg-[#161B2E] border border-[#22293F] hover:border-[#8257E5]/60 text-[#F4F4F5] font-semibold text-xs transition-all"
             >
               Ver o catálogo de cursos
             </Link>
@@ -274,15 +274,15 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
         )}
 
         {state.kind === 'error' && (
-          <div className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl p-8 space-y-4">
-            <h1 className="text-xl font-bold text-white font-heading">
+          <div className="bg-[#0D111C] border border-[#22293F] rounded-2xl p-8 space-y-4">
+            <h1 className="text-xl font-semibold text-[#F4F4F5] font-heading">
               Não foi possível carregar o curso
             </h1>
-            <p className="text-sm text-zinc-400">{state.message}</p>
+            <p className="text-sm text-[#94A3B8]">{state.message}</p>
             <button
               type="button"
               onClick={() => setReloadKey((k) => k + 1)}
-              className="px-5 py-2.5 rounded-xl bg-[#121624] border border-[#1C2338] hover:border-[#8257E5] text-white font-bold text-xs transition-all cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#161B2E] border border-[#22293F] hover:border-[#8257E5]/60 text-[#F4F4F5] font-semibold text-xs transition-all cursor-pointer"
             >
               Tentar novamente
             </button>
@@ -292,58 +292,55 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
         {state.kind === 'ready' && (
           <>
             {/* Hero com os dados reais do curso */}
-            <div className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl p-6 md:p-8 relative overflow-hidden shadow-xl">
+            <div className="bg-[#0D111C] border border-[#22293F] rounded-2xl p-6 md:p-8 relative overflow-hidden">
               <div className="flex flex-wrap items-center gap-2.5 mb-4 relative">
-                <span className="text-xs font-mono font-bold bg-[#121624] text-[#A379FF] border border-[#8257E5]/40 px-3 py-1 rounded-full">
+                <span className="text-xs font-mono font-semibold bg-[#161B2E] text-[#C4B5FD] border border-[#8257E5]/40 px-3 py-1 rounded-full">
                   CURSO · {state.course.slug}
                 </span>
-                <span className="text-xs font-mono bg-[#121624] text-zinc-300 border border-[#1C2338] px-2.5 py-1 rounded-full font-semibold">
+                <span className="text-xs font-mono bg-[#161B2E] text-[#CBD5E1] border border-[#22293F] px-2.5 py-1 rounded-full font-medium">
                   {(state.course.activities?.length ?? state.course._count?.activities ?? 0)} atividades
                 </span>
-                <span className="text-xs font-mono bg-[#121624] text-zinc-300 border border-[#1C2338] px-2.5 py-1 rounded-full font-semibold">
+                <span className="text-xs font-mono bg-[#161B2E] text-[#CBD5E1] border border-[#22293F] px-2.5 py-1 rounded-full font-medium">
                   {(state.course._count?.enrollments ?? 0).toLocaleString('pt-BR')} alunos matriculados
                 </span>
               </div>
 
               <div className="max-w-3xl mb-6 relative">
-                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-heading text-white tracking-tight leading-tight mb-3">
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold font-heading text-[#F4F4F5] tracking-tight leading-tight mb-3">
                   {state.course.title}
                 </h1>
-                <p className="text-sm sm:text-[15px] text-zinc-300 leading-relaxed">
+                <p className="text-sm sm:text-[15px] text-[#CBD5E1] leading-relaxed">
                   {state.course.description || 'Este curso ainda não tem uma descrição cadastrada.'}
                 </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pt-4 border-t border-[#1C2338] relative">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pt-4 border-t border-[#22293F] relative">
                 {state.course.instructor ? (
                   <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#8257E5] to-[#00E5FF] p-[1.5px] shrink-0">
-                      <div className="w-full h-full bg-[#121624] rounded-[10px] flex items-center justify-center font-mono font-black text-sm text-white">
-                        {initialsOf(state.course.instructor.name)}
-                      </div>
+                    <div className="w-12 h-12 rounded-xl bg-[#161B2E] border border-[#22293F] flex items-center justify-center font-mono font-semibold text-sm text-[#F4F4F5] shrink-0">
+                      {initialsOf(state.course.instructor.name)}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-white">
+                        <span className="text-xs font-semibold text-[#F4F4F5]">
                           {state.course.instructor.name}
                         </span>
-                        <span className="text-[10px] font-mono bg-[#8257E5]/15 text-[#996DFF] px-1.5 py-0.2 rounded border border-[#8257E5]/30">
+                        <span className="text-[10px] font-mono bg-[#8257E5]/15 text-[#C4B5FD] px-1.5 py-0.5 rounded border border-[#8257E5]/30">
                           INSTRUTOR
                         </span>
                       </div>
-                      <p className="text-[11px] text-zinc-400">Instrutor responsável pelo curso</p>
+                      <p className="text-[11px] text-[#94A3B8]">Instrutor responsável pelo curso</p>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-zinc-400">Instrutor não informado para este curso.</p>
+                  <p className="text-xs text-[#94A3B8]">Instrutor não informado para este curso.</p>
                 )}
 
                 <Link
                   href="/ide"
-                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#00B37E] to-[#04D361] hover:from-[#00875F] hover:to-[#00B37E] text-[#08080B] font-black text-xs transition-all shadow-lg shadow-[#04D361]/25 flex items-center justify-center gap-2"
+                  className="px-6 py-3 rounded-xl bg-[#8257E5] hover:brightness-110 text-white font-semibold text-xs transition-all flex items-center justify-center gap-2"
                 >
-                  <span>⚡</span>
-                  <span>Praticar na IDE</span>
+                  <span>Praticar na IDE →</span>
                 </Link>
               </div>
             </div>
@@ -353,15 +350,15 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
                 módulo mostra seu estado real, com o desafio de entrada
                 (test-out) para quem já domina o conteúdo. */}
             {path && path.nextActivity && (
-              <div className="bg-[#0C0F17] border border-[#04D361]/40 rounded-2xl p-6 md:p-8 shadow-sm">
-                <p className="text-[11px] font-mono font-bold tracking-widest text-[#04D361] mb-2">
+              <div className="bg-[#0D111C] border border-[#8257E5]/40 rounded-2xl p-6 md:p-8">
+                <p className="text-[11px] font-mono font-semibold tracking-widest text-[#C4B5FD] mb-2">
                   SEU PRÓXIMO PASSO
                 </p>
-                <h2 className="text-lg font-bold text-white font-heading">
+                <h2 className="text-lg font-semibold text-[#F4F4F5] font-heading">
                   {path.nextActivity.title}
                 </h2>
                 {path.nextActivity.moduleTag && (
-                  <p className="text-xs text-zinc-400 mt-1">
+                  <p className="text-xs text-[#94A3B8] mt-1">
                     Módulo:{' '}
                     {path.modules.find((m) => m.tag === path.nextActivity?.moduleTag)
                       ?.title ?? path.nextActivity.moduleTag}
@@ -369,7 +366,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
                 )}
                 <Link
                   href={`/ide?course=${state.course.id}&activity=${path.nextActivity.id}`}
-                  className="inline-block mt-4 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#00B37E] to-[#04D361] text-[#08080B] font-black text-xs transition-all shadow-sm"
+                  className="inline-block mt-4 px-5 py-2.5 rounded-xl bg-[#8257E5] hover:brightness-110 text-white font-semibold text-xs transition-all"
                 >
                   Continuar na IDE →
                 </Link>

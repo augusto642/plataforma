@@ -52,10 +52,7 @@ export default function EntrevistaPage() {
   const active = sessions.find((s) => s.status === 'active');
 
   return (
-    <div className="min-h-screen bg-[#07080C] text-[#F1F5F9] font-sans antialiased flex selection:bg-[#8257E5] selection:text-white">
-      {/* Ambient Glow */}
-      <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[900px] h-[320px] bg-gradient-to-b from-[#8257E5]/12 via-[#00E5FF]/6 to-transparent blur-[140px] pointer-events-none -z-10" />
-
+    <div className="min-h-screen bg-[#070A12] text-[#F4F4F5] font-sans antialiased flex selection:bg-[#8257E5] selection:text-white">
       {/* Sidebar Lateral Oficial com Suporte a Retrair */}
       <StudentSidebar />
 
@@ -74,14 +71,14 @@ export default function EntrevistaPage() {
         {/* Conteúdo Principal */}
         <main className="flex-1 max-w-6xl w-full mx-auto px-5 lg:px-10 py-8 space-y-8">
           {/* Apresentação do Recurso */}
-          <div className="pb-6 border-b border-[#1C2133]">
+          <div className="pb-6 border-b border-[#22293F]">
             <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
-              <span className="px-2.5 py-0.5 rounded-full bg-[#00E5FF]/10 text-[#00E5FF] text-[10px] font-mono font-bold border border-[#00E5FF]/30">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#8257E5]/15 text-[#C4B5FD] text-[10px] font-mono font-semibold border border-[#8257E5]/35">
                 IA SOCRÁTICA • MENTORIA LUMI
               </span>
               <span className="text-xs text-[#94A3B8] font-mono">Rubricas Técnicas Big-O &amp; Modelo STAR</span>
             </div>
-            <h1 className="font-brand text-2xl md:text-3xl text-white font-black tracking-tight">
+            <h1 className="font-brand text-2xl md:text-3xl text-[#F4F4F5] font-semibold tracking-tight">
               Simulador de Entrevista Técnica &amp; Comportamental
             </h1>
             <p className="text-sm text-[#94A3B8] mt-2 max-w-3xl leading-relaxed">

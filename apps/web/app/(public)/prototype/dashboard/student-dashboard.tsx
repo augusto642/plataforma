@@ -1,302 +1,413 @@
 'use client';
 
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import DashboardLinks from './dashboard-links';
+import { useRef, useState } from 'react';
 import styles from './student-dashboard.module.css';
 
-const lessons = [
-  { title: 'Variáveis e valores', topic: 'Fundamentos' },
-  { title: 'Operações e expressões', topic: 'Fundamentos' },
-  { title: 'Condições com if e else', topic: 'Controle de fluxo' },
-  { title: 'Repetições com for', topic: 'Controle de fluxo' },
+if (typeof window !== 'undefined') {
+  gsap.registerPlugin(useGSAP);
+  gsap.ticker.lagSmoothing(0);
+}
+
+type ViewState = 'active' | 'first_visit';
+
+const WEEK_DAYS = [
+  { day: 'Seg', done: true },
+  { day: 'Ter', done: true },
+  { day: 'Qua', done: false },
+  { day: 'Qui', done: true },
+  { day: 'Sex', done: true },
+  { day: 'Sáb', done: false },
+  { day: 'Dom', done: false },
 ];
 
-const initialCompleted = 2;
-const xpPerLesson = 25;
-const activities = [
-  {
-    title: <>Condições com <code>if</code> e <code>else</code></>,
-    description: 'Use uma comparação para decidir qual caminho o programa segue.',
-    example: <><span>if</span>{' (idade >= 18) {\n  permitirAcesso();\n} '}<span>else</span>{' {\n  negarAcesso();\n}'}</>,
-    question: <>Se <code>idade</code> vale 18, o programa chama <code>permitirAcesso()</code>?</>,
-    options: ['Sim', 'Não'],
-    correct: 'Sim',
-    hint: 'Compare 18 com o limite. O operador inclui o próprio limite ou exige um valor maior?',
-    explanation: 'Como 18 é igual ao limite, a condição é verdadeira e o programa permite o acesso.',
-  },
-  {
-    title: <>Repetições com <code>for</code></>,
-    description: 'Acompanhe o valor de i para descobrir quantas vezes o laço roda.',
-    example: <><span>for</span>{' (let i = 1; i < 4; i++) {\n  console.log(i);\n}'}</>,
-    question: <>Quantas vezes <code>console.log(i)</code> é chamado?</>,
-    options: ['3 vezes', '4 vezes'],
-    correct: '3 vezes',
-    hint: 'Comece com i igual a 1. A cada repetição, some 1 e confira se i ainda é menor que 4.',
-    explanation: 'O laço imprime 1, 2 e 3. Quando i chega a 4, a condição deixa de ser verdadeira.',
-  },
+const INITIAL_MISSIONS = [
+  { id: 'm1', title: 'Concluir 1 desafio no editor', xp: 30, done: true },
+  { id: 'm2', title: 'Revisar código com a Lumi', xp: 20, done: false },
+  { id: 'm3', title: 'Completar 1 rodada na Torre', xp: 40, done: false },
 ];
 
-const exampleWeek = [
-  { day: 'Seg', practiced: true },
-  { day: 'Ter', practiced: false },
-  { day: 'Qua', practiced: true },
-  { day: 'Qui', practiced: false },
-  { day: 'Sex', practiced: true },
-  { day: 'Sáb', practiced: false },
-  { day: 'Dom', practiced: false },
+const LESSONS = [
+  { id: 'l1', title: 'Variáveis e tipos básicos', status: 'done' as const },
+  { id: 'l2', title: 'Operações e expressões', status: 'done' as const },
+  { id: 'l3', title: 'Condições com if e else', status: 'current' as const },
+  { id: 'l4', title: 'Laços de repetição com for', status: 'next' as const },
 ];
 
 export default function StudentDashboard() {
-  const [ready, setReady] = useState(false);
-  const [firstVisit, setFirstVisit] = useState(false);
-  const [practicing, setPracticing] = useState(false);
-  const [activityIndex, setActivityIndex] = useState(0);
-  const [answer, setAnswer] = useState('');
-  const [feedback, setFeedback] = useState<'hint' | 'incorrect' | null>(null);
-  const [completedCount, setCompletedCount] = useState(initialCompleted);
-  const [reviewing, setReviewing] = useState(false);
-  const activityHeading = useRef<HTMLHeadingElement>(null);
-  const primaryAction = useRef<HTMLButtonElement>(null);
-  const activity = activities[activityIndex];
-  const lessonIndex = initialCompleted + activityIndex;
-  const activityDone = lessonIndex < completedCount;
-  const trailDone = completedCount === lessons.length;
-  const completedHere = lessons.slice(initialCompleted, completedCount);
-  const missionDone = completedHere.length > 0;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const stateTrackRef = useRef<HTMLDivElement>(null);
+  const statePillRef = useRef<HTMLSpanElement>(null);
+  const stateMounted = useRef(false);
 
-  useEffect(() => setReady(true), []);
-  useEffect(() => {
-    if (practicing) activityHeading.current?.focus();
-  }, [practicing, activityIndex]);
+  const [viewState, setViewState] = useState<ViewState>('active');
+  const [missions, setMissions] = useState(INITIAL_MISSIONS);
 
-  function closeActivity() {
-    setPracticing(false);
-    primaryAction.current?.focus();
-  }
+  const completedMissions = missions.filter((m) => m.done).length;
+  const bonusXp = missions.reduce((sum, m) => (m.done ? sum + m.xp : sum), 0);
+  const totalXp = (viewState === 'active' ? 290 : 0) + (viewState === 'active' ? bonusXp : 0);
 
-  function openNextActivity() {
-    setActivityIndex(completedCount - initialCompleted);
-    setAnswer('');
-    setFeedback(null);
-    setPracticing(true);
-  }
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+        tl.from('[data-enter="side"]', {
+          x: -12,
+          opacity: 0,
+          duration: 0.36,
+          clearProps: 'transform,opacity',
+        })
+          .from(
+            '[data-enter="head"]',
+            {
+              y: -8,
+              opacity: 0,
+              duration: 0.34,
+              clearProps: 'transform,opacity',
+            },
+            '-=0.22',
+          )
+          .from(
+            '[data-enter="block"]',
+            {
+              y: 12,
+              opacity: 0,
+              duration: 0.38,
+              stagger: 0.06,
+              clearProps: 'transform,opacity',
+            },
+            '-=0.2',
+          );
+      });
+      return () => mm.revert();
+    },
+    { scope: rootRef },
+  );
 
-  function handlePrimaryAction() {
-    if (practicing) {
-      closeActivity();
-    } else if (trailDone) {
-      setReviewing(true);
-      setPracticing(true);
-    } else if (activityDone) {
-      openNextActivity();
-    } else {
-      setPracticing(true);
-    }
-  }
+  useGSAP(
+    () => {
+      const track = stateTrackRef.current;
+      const pill = statePillRef.current;
+      if (!track || !pill) return;
+      const target = track.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!target) return;
 
-  function checkAnswer(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (activityDone) {
-      if (trailDone) closeActivity();
-      else openNextActivity();
-    } else if (answer === activity.correct) {
-      setCompletedCount((count) => Math.max(count, lessonIndex + 1));
-      setFeedback(null);
-    } else {
-      setFeedback('incorrect');
-    }
+      const vars: gsap.TweenVars = {
+        x: target.offsetLeft,
+        y: target.offsetTop,
+        width: target.offsetWidth,
+        height: target.offsetHeight,
+      };
+
+      if (!stateMounted.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        gsap.set(pill, vars);
+        stateMounted.current = true;
+        return;
+      }
+
+      gsap.to(pill, {
+        ...vars,
+        duration: 0.24,
+        ease: 'power3.out',
+        overwrite: 'auto',
+      });
+    },
+    { dependencies: [viewState], scope: stateTrackRef },
+  );
+
+  function toggleMission(id: string) {
+    setMissions((prev) => prev.map((m) => (m.id === id ? { ...m, done: !m.done } : m)));
   }
 
   return (
-    <div className={styles.shell}>
-      <a className={styles.skip} href="#painel">Pular para o painel</a>
-      <aside className={styles.sidebar}>
-        <Link href="/" aria-label="Nexus Code — início">
-          <Image src="/nexus-home/logo.svg" alt="Nexus Code" width={151} height={37} />
-        </Link>
-        <nav className={styles.navigation} aria-label="Painel do aluno">
-          <a href="#painel"><span aria-hidden="true">⌂</span> Visão geral</a>
-          {!firstVisit && <a href="#trilha"><span aria-hidden="true">≡</span> Minha trilha</a>}
-          {!firstVisit && <a href="#progresso"><span aria-hidden="true">↗</span> Progresso</a>}
-          <a href="#recursos"><span aria-hidden="true">▸</span> Recursos</a>
-        </nav>
-        <div className={styles.account}>
-          <span className={styles.avatar} aria-hidden="true">M</span>
-          <div><strong>Marina</strong><small>Perfil de exemplo</small></div>
+    <div ref={rootRef} className={styles.shell}>
+      <a className={styles.skip} href="#painel">
+        Pular para o painel
+      </a>
+
+      <aside className={styles.sidebar} data-enter="side">
+        <div className={styles.sidebarTop}>
+          <Link href="/" className={styles.logoWrap} aria-label="Nexus Code — início">
+            <Image src="/nexus-home/logo.svg" alt="Nexus Code" width={142} height={34} priority />
+          </Link>
+
+          <nav className={styles.nav} aria-label="Navegação do aluno">
+            <Link href="/prototype/dashboard" className={`${styles.navItem} ${styles.navItemActive}`}>
+              <span>Visão geral</span>
+              <span className={styles.navDot} aria-hidden="true" />
+            </Link>
+            <Link href="/courses" className={styles.navItem}>
+              <span>Cursos</span>
+            </Link>
+            <Link href="/desafios" className={styles.navItem}>
+              <span>Desafios</span>
+            </Link>
+            <Link href="/torre" className={styles.navItem}>
+              <span>Torre de Desafios</span>
+            </Link>
+            <Link href="/entrevista" className={styles.navItem}>
+              <span>Entrevista</span>
+            </Link>
+            <Link href="/perfil-inicial" className={styles.navItem}>
+              <span>Perfil inicial</span>
+            </Link>
+          </nav>
+        </div>
+
+        <div className={styles.sidebarFooter}>
+          <div className={styles.accountRow}>
+            <span className={styles.avatar} aria-hidden="true">
+              M
+            </span>
+            <div className={styles.accountInfo}>
+              <span className={styles.accountName}>Marina</span>
+              <span className={styles.accountMeta}>Trilha Iniciante</span>
+            </div>
+          </div>
         </div>
       </aside>
 
       <main id="painel" tabIndex={-1} className={styles.main}>
-        <header className={styles.welcome}>
-          <div><p className={styles.kicker}>Painel do aluno</p><h1>Olá, Marina.</h1><p>{firstVisit ? 'Escolha por onde começar a estudar.' : 'Acompanhe sua trilha de JavaScript e pratique no seu ritmo.'}</p></div>
-          <span className={styles.preview}>Prévia · dados fictícios</span>
+        <header className={styles.headerBar} data-enter="head">
+          <div className={styles.headerTitles}>
+            <span className={styles.kicker}>Painel do aluno · Protótipo</span>
+            <h1 className={styles.title}>
+              {viewState === 'active' ? 'Bom ritmo de prática, Marina' : 'Bem-vinda, Marina'}
+            </h1>
+          </div>
+
+          <div className={styles.stateBar}>
+            <div ref={stateTrackRef} className={styles.stateTrack} role="group" aria-label="Simular estado">
+              <span ref={statePillRef} className={styles.stateIndicator} aria-hidden="true" />
+              <button
+                type="button"
+                aria-pressed={viewState === 'active'}
+                onClick={() => setViewState('active')}
+                className={`${styles.stateBtn} ${viewState === 'active' ? styles.stateBtnActive : ''}`}
+              >
+                Em andamento
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewState === 'first_visit'}
+                onClick={() => setViewState('first_visit')}
+                className={`${styles.stateBtn} ${viewState === 'first_visit' ? styles.stateBtnActive : ''}`}
+              >
+                Primeira visita
+              </button>
+            </div>
+          </div>
         </header>
 
-        {firstVisit && (
-          <section className={styles.hero} aria-labelledby="first-visit-title">
-            <div>
-              <p className={styles.kicker}>Sem trilha ativa</p>
-              <h2 id="first-visit-title">Comece pelo básico</h2>
-              <p>Veja um exemplo de trilha para quem está começando ou escolha um curso no catálogo real.</p>
-              <Link href="/courses" prefetch={false} className={styles.secondary}>Explorar cursos <span aria-hidden="true">↗</span></Link>
-              <button type="button" className={styles.secondary} onClick={() => {
-                document.getElementById('painel')?.focus();
-                setFirstVisit(false);
-              }}>Voltar à visão de estudo</button>
-            </div>
-            <details className={`${styles.optionGroup} ${styles.suggestion}`}>
-              <summary>Ver trilha sugerida</summary>
-              <div>
-                <strong>Fundamentos de JavaScript</strong>
-                <p>Uma sugestão de exemplo para quem nunca programou: comece com valores e expressões, depois pratique condições e repetições.</p>
-                <Link href="/trilha/sugerida" prefetch={false} className={styles.secondary}>Abrir recomendações na plataforma <span aria-hidden="true">↗</span></Link>
+        {viewState === 'first_visit' ? (
+          <section className={styles.heroCard} data-enter="block" aria-labelledby="first-visit-title">
+            <div className={styles.accentBar} aria-hidden="true" />
+            <div className={styles.heroBody}>
+              <div className={styles.heroInfo}>
+                <span className={styles.heroEyebrow}>PONTO DE PARTIDA</span>
+                <h2 id="first-visit-title" className={styles.heroTitle}>
+                  Configure sua trilha ou comece pelos fundamentos
+                </h2>
+                <p className={styles.heroDesc}>
+                  Você ainda não concluiu nenhuma aula. Defina seu objetivo e ritmo no perfil inicial ou abra direto o primeiro desafio no editor.
+                </p>
               </div>
-            </details>
+              <div className={styles.heroActions}>
+                <Link href="/perfil-inicial" className={styles.primaryBtn}>
+                  Configurar perfil inicial
+                </Link>
+                <Link href="/desafios" className={styles.secondaryBtn}>
+                  Explorar desafios
+                </Link>
+              </div>
+            </div>
+          </section>
+        ) : (
+          <section className={styles.heroCard} data-enter="block" aria-labelledby="next-lesson-title">
+            <div className={styles.accentBar} aria-hidden="true" />
+            <div className={styles.heroBody}>
+              <div className={styles.heroInfo}>
+                <span className={styles.heroEyebrow}>FASE ATUAL · 03</span>
+                <h2 id="next-lesson-title" className={styles.heroTitle}>
+                  Condições com if e else
+                </h2>
+                <p className={styles.heroDesc}>
+                  Trilha Desenvolvimento Front-end · Fundamentos de JavaScript. Resolva os casos de teste no editor isolado.
+                </p>
+
+                <div className={styles.progressWrap}>
+                  <div className={styles.progressMeta}>
+                    <span>Progresso do módulo</span>
+                    <span>2 de 4 aulas · 50%</span>
+                  </div>
+                  <div className={styles.progressTrack}>
+                    <div className={styles.progressFill} style={{ width: '50%' }} />
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.heroActions}>
+                <Link href="/ide" className={styles.primaryBtn}>
+                  Continuar prática →
+                </Link>
+                <Link href="/courses" className={styles.secondaryBtn}>
+                  Ver trilha completa
+                </Link>
+              </div>
+            </div>
           </section>
         )}
-        <section className={`${styles.hero} ${styles.studyHero}`} hidden={firstVisit} aria-labelledby="next-lesson">
-          <div>
-            <p className={styles.kicker}>
-              {trailDone ? 'Fundamentos de JavaScript' : activityDone && !practicing ? 'Próxima aula' : `Aula ${lessonIndex + 1} de ${lessons.length}`}
-            </p>
-            <h2 id="next-lesson">{trailDone ? 'Trilha concluída' : activityDone && !practicing ? lessons[lessonIndex + 1].title : activity.title}</h2>
-            <p>
-              {trailDone
-                ? 'Você concluiu todas as aulas desta prévia. A última atividade está disponível para revisão.'
-                : activityDone
-                  ? practicing ? 'Confira o resultado antes de avançar.' : activities[activityIndex + 1].description
-                  : activity.description}
-            </p>
-          </div>
-          <button ref={primaryAction} type="button" className={styles.primary} disabled={!ready} aria-expanded={practicing} aria-controls="aula-exemplo" onClick={handlePrimaryAction}>
-            {practicing ? 'Fechar atividade' : trailDone ? 'Revisar última atividade' : activityDone ? 'Ir para a próxima aula' : 'Continuar estudando'} <span aria-hidden="true">↗</span>
-          </button>
-        </section>
 
-        <section id="aula-exemplo" hidden={firstVisit || !practicing} className={styles.practice} aria-labelledby="activity-title">
-          <h3 id="activity-title" ref={activityHeading} tabIndex={-1} className={styles.activityHeading}>
-            {reviewing ? 'Revisão' : 'Atividade'}: {activity.title}
-          </h3>
-          <pre id="activity-code" className={styles.code}><code>{activity.example}</code></pre>
-          <form onSubmit={checkAnswer}>
-            {activityDone ? (
-              <p>{activity.question}</p>
-            ) : (
-              <fieldset aria-describedby="activity-code">
-                <legend>{activity.question}</legend>
-                <div className={styles.answers}>
-                  {activity.options.map((option) => (
-                    <label key={option}>
-                      <input type="radio" name="answer" value={option} checked={answer === option} required
-                        onChange={() => { setAnswer(option); setFeedback(null); }} />
-                      {option}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-            <p id="activity-feedback" role="status" aria-atomic="true" className={styles.feedback}>
-              {activityDone
-                ? `${reviewing ? 'Resposta correta' : 'Correto'}: ${activity.correct}. ${activity.explanation}${reviewing ? '' : ` +${xpPerLesson} XP de exemplo. ${trailDone ? 'Trilha concluída.' : 'Missão de hoje concluída.'}`}`
-                : feedback ? `${feedback === 'incorrect' ? 'Ainda não. ' : ''}Dica da Lumi: ${activity.hint}` : ''}
-            </p>
-            <div className={styles.activityActions}>
-              <button className={styles.primary} type="submit">
-                {!activityDone ? 'Verificar resposta' : trailDone ? 'Voltar ao resumo' : 'Ir para a próxima aula'}
-              </button>
-              {!activityDone && (
-                <button className={styles.secondary} type="button" aria-controls="activity-feedback" onClick={() => setFeedback('hint')}>
-                  Pedir dica à Lumi
-                </button>
-              )}
-            </div>
-            {!activityDone && <small className={styles.hintNote}>Dica preparada para esta atividade, sem consulta à IA.</small>}
-          </form>
-        </section>
-
-        <div className={styles.columns} hidden={firstVisit}>
-          <section id="trilha" tabIndex={-1} className={styles.panel} aria-labelledby="trail-title">
-            <div className={styles.panelHeader}>
-              <div><p className={styles.kicker}>Minha trilha</p><h2 id="trail-title">Fundamentos de JavaScript</h2></div>
-              <span className={styles.counter}>{completedCount} de {lessons.length} concluídas</span>
-            </div>
-            <progress className={styles.progress} max={lessons.length} value={completedCount} aria-label="Aulas concluídas na trilha" />
-            <ol className={styles.lessons}>
-              {lessons.map((lesson, index) => {
-                const done = index < completedCount;
-                const current = index === completedCount;
+        <section className={styles.metricsRow} data-enter="block" aria-label="Indicadores de estudo">
+          <div className={styles.metricCard}>
+            <span className={styles.metricLabel}>Sequência semanal</span>
+            <span className={styles.metricValue}>
+              {viewState === 'active' ? '4 dias' : '0 dias'}
+            </span>
+            <div className={styles.weekStrip}>
+              {WEEK_DAYS.map((d) => {
+                const active = viewState === 'active' && d.done;
                 return (
-                  <li key={lesson.title} className={current ? styles.current : undefined} aria-current={current ? 'step' : undefined}>
-                    <span className={styles.lessonNumber} aria-hidden="true">{done ? '✓' : `0${index + 1}`}</span>
-                    <div><strong>{lesson.title}</strong><small>{lesson.topic}</small></div>
-                    <span className={styles.lessonStatus}>{done ? 'Concluída' : current ? 'Aula atual' : 'A seguir'}</span>
-                  </li>
+                  <span
+                    key={d.day}
+                    className={`${styles.dayChip} ${active ? styles.dayChipActive : ''}`}
+                  >
+                    {d.day}
+                  </span>
                 );
               })}
-            </ol>
-          </section>
+            </div>
+          </div>
 
-          <section id="progresso" tabIndex={-1} className={styles.panel} aria-labelledby="progress-title">
-            <p className={styles.kicker}>Progresso nesta prévia</p><h2 id="progress-title">Missão de hoje</h2>
-            <p>{missionDone ? 'Concluída: você acertou pelo menos uma atividade.' : 'Acerte uma atividade da trilha para concluir a missão.'}</p>
-            <details className={`${styles.optionGroup} ${styles.xpHistory}`}>
-              <summary>Extrato de XP <strong>{completedHere.length * xpPerLesson} XP</strong></summary>
-              {missionDone ? (
-                <ul>
-                  {completedHere.map(({ title }) => <li key={title}><span>{title}</span><strong>+{xpPerLesson} XP</strong></li>)}
-                </ul>
-              ) : <p>Nenhum XP de exemplo nesta sessão.</p>}
-            </details>
-            <details className={`${styles.optionGroup} ${styles.weekHistory}`}>
-              <summary>Semana de exemplo</summary>
-              <div>
-                <p className={styles.hintNote}>Histórico ilustrativo; não muda com as atividades.</p>
-                <ol className={styles.week} aria-label="Dias de prática no exemplo: segunda, quarta e sexta">
-                  {exampleWeek.map(({ day, practiced }) => (
-                    <li key={day} data-active={practiced}><span aria-hidden="true">{practiced ? '✓' : '–'}</span>{day}</li>
-                  ))}
-                </ol>
-              </div>
-            </details>
-          </section>
-        </div>
+          <div className={styles.metricCard}>
+            <span className={styles.metricLabel}>XP acumulado</span>
+            <span className={styles.metricValue}>{totalXp} XP</span>
+            <span className={styles.metricSub}>
+              {viewState === 'active'
+                ? 'Conquistas registradas por execuções validadas'
+                : 'Complete seu primeiro desafio para pontuar'}
+            </span>
+          </div>
 
-        <section id="recursos" tabIndex={-1} className={styles.resources} aria-labelledby="resources-title">
-          <h2 id="resources-title">Recursos da plataforma</h2>
-          <div className={styles.dashboardCards}>
-            {([
-              ['trail', 'Cursos e trilhas'],
-              ['practice', 'Prática e jogos'],
-              ['progress', 'Revisão e classificação'],
-              ['career', 'Carreira'],
-              ['community', 'Comunidade'],
-              ['account', 'Minha conta'],
-            ] as const).map(([group, label]) => (
-              <details key={group} name="dashboard-resources" className={styles.optionGroup}>
-                <summary>{label}</summary>
-                <DashboardLinks group={group} />
-              </details>
-            ))}
+          <div className={styles.metricCard}>
+            <span className={styles.metricLabel}>Meta da semana</span>
+            <span className={styles.metricValue}>
+              {viewState === 'active' ? '3h 30m / 10h' : '0h / 10h'}
+            </span>
+            <span className={styles.metricSub}>Ritmo configurado · ~1h30 por dia</span>
           </div>
         </section>
-        <footer className={styles.footer}>
-          <details className={styles.previewControls} open={firstVisit || undefined}>
-            <summary>Opções da prévia</summary>
-            <label>
-              <input type="checkbox" checked={firstVisit} disabled={!ready} onChange={(event) => {
-                setFirstVisit(event.target.checked);
-                setPracticing(false);
-                setFeedback(null);
-                document.getElementById('painel')?.focus();
-                document.getElementById('painel')?.scrollIntoView();
-              }} />
-              Simular primeiro acesso
-            </label>
-          </details>
-          <p>As alterações desta prévia somem ao recarregar e não afetam nenhuma conta.</p>
-        </footer>
+
+        <div className={styles.contentGrid} data-enter="block">
+          <section className={styles.panel} aria-label="Missões e aulas">
+            <div className={styles.panelHeader}>
+              <h2 className={styles.panelTitle}>Missões de hoje</h2>
+              <span className={styles.panelMeta}>
+                {viewState === 'active' ? `${completedMissions}/${missions.length}` : `0/${missions.length}`}
+              </span>
+            </div>
+            <div className={styles.missionList}>
+              {missions.map((m) => {
+                const isDone = viewState === 'active' && m.done;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => toggleMission(m.id)}
+                    className={`${styles.missionBtn} ${isDone ? styles.missionBtnDone : ''}`}
+                    aria-pressed={isDone}
+                  >
+                    <span>
+                      {isDone ? '✓ ' : ''}
+                      {m.title}
+                    </span>
+                    <span className={styles.missionXp}>+{m.xp} XP</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className={styles.panelHeader} style={{ marginTop: 6 }}>
+              <h2 className={styles.panelTitle}>Sequência do módulo</h2>
+              <span className={styles.panelMeta}>JavaScript</span>
+            </div>
+            <div className={styles.lessonList}>
+              {LESSONS.map((lesson) => {
+                const status = viewState === 'first_visit' ? 'next' : lesson.status;
+                return (
+                  <div
+                    key={lesson.id}
+                    className={`${styles.lessonRow} ${status === 'current' ? styles.lessonRowCurrent : ''}`}
+                  >
+                    <span className={styles.lessonTitle}>{lesson.title}</span>
+                    <span
+                      className={`${styles.lessonStatus} ${
+                        status === 'done'
+                          ? styles.lessonStatusDone
+                          : status === 'current'
+                            ? styles.lessonStatusCurrent
+                            : ''
+                      }`}
+                    >
+                      {status === 'done' ? 'concluída' : status === 'current' ? 'atual' : 'próxima'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <div className={styles.rightStack}>
+            <section className={styles.panel} aria-label="Liga e revisões">
+              <div className={styles.panelHeader}>
+                <h2 className={styles.panelTitle}>Acompanhamento</h2>
+                <span className={styles.panelMeta}>prévia</span>
+              </div>
+              <div className={styles.statusRow}>
+                <span className={styles.statusKey}>Liga semanal</span>
+                <span className={styles.statusVal}>
+                  {viewState === 'active' ? 'Bronze · #4' : 'Sem classificação'}
+                </span>
+              </div>
+              <div className={styles.statusRow}>
+                <span className={styles.statusKey}>Revisões com Lumi</span>
+                <span className={`${styles.statusVal} ${styles.statusValViolet}`}>
+                  {viewState === 'active' ? '1 revisão pendente' : 'Nenhuma pendência'}
+                </span>
+              </div>
+            </section>
+
+            <section className={styles.panel} aria-label="Atalhos da plataforma">
+              <div className={styles.panelHeader}>
+                <h2 className={styles.panelTitle}>Praticar agora</h2>
+              </div>
+              <div className={styles.shortcutList}>
+                <Link href="/torre" className={styles.shortcutRow}>
+                  <span>Torre de Desafios</span>
+                  <span className={styles.shortcutArrow} aria-hidden="true">
+                    →
+                  </span>
+                </Link>
+                <Link href="/entrevista" className={styles.shortcutRow}>
+                  <span>Simulador de Entrevista</span>
+                  <span className={styles.shortcutArrow} aria-hidden="true">
+                    →
+                  </span>
+                </Link>
+                <Link href="/courses" className={styles.shortcutRow}>
+                  <span>Catálogo de Cursos</span>
+                  <span className={styles.shortcutArrow} aria-hidden="true">
+                    →
+                  </span>
+                </Link>
+              </div>
+            </section>
+          </div>
+        </div>
       </main>
     </div>
   );

@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CAREER_GOALS, EXPERIENCE_LEVELS, WEEKLY_TIME_COMMITMENTS } from '@plataforma/contracts';
+import { WEEKLY_TIME_COMMITMENTS } from '@plataforma/contracts';
 
 const mocks = vi.hoisted(() => ({
   auth: { user: null as null | { id: string }, isLoading: false, refreshSession: vi.fn() },
@@ -68,9 +68,22 @@ describe('entrada do perfil', () => {
     expect(html).toContain('id="learning-goal"');
     expect(html).toContain('id="learning-experience"');
     expect(html).toContain('id="learning-time"');
-    for (const value of [...CAREER_GOALS, ...EXPERIENCE_LEVELS, ...WEEKLY_TIME_COMMITMENTS]) {
+    for (const value of [
+      'frontend',
+      'backend',
+      'fullstack',
+      'ai',
+      'data_science',
+      'devops',
+      'beginner',
+      'junior',
+      'mid',
+      'unknown',
+      ...WEEKLY_TIME_COMMITMENTS,
+    ]) {
       expect(html).toContain(`value="${value}"`);
     }
+    expect(html).not.toContain('value="senior"');
     expect(html).toContain('Pular e ir praticar');
     expect(html).toContain('registradas na sua conta');
   });
