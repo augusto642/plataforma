@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -85,6 +86,14 @@ export class ActivitiesController {
     return this.activities.getDaily(user.sub);
   }
 
+  @Get('review-daily')
+  getReviewDaily(@CurrentUser() user: JwtPayload, @Query('expectedUserId') expectedUserId?: string) {
+    if (!expectedUserId || expectedUserId !== user.sub) {
+      throw new ConflictException('A conta da sessão mudou. Entre novamente para acessar suas revisões.');
+    }
+    return this.activities.getDaily(user.sub);
+  }
+
   @Get(':id')
   async findById(
     @Param('id', ParseUUIDPipe) id: string,
@@ -99,8 +108,11 @@ export class ActivitiesController {
   async syncReview(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,
-    @Body() dto: { clientId: string; score: number; passed: boolean },
+    @Body() dto: { expectedUserId: string; clientId: string; score: number; passed: boolean },
   ) {
+    if (!dto || typeof dto.expectedUserId !== 'string' || dto.expectedUserId !== user.sub) {
+      throw new ConflictException('A conta da sessão mudou. A revisão não foi sincronizada.');
+    }
     await this.access.requireActivity(id, user.sub, user.role);
     return this.activities.syncReview(user.sub, id, dto);
   }
