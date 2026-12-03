@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
 interface Tower3DSceneProps {
@@ -17,6 +17,7 @@ export const Tower3DScene: React.FC<Tower3DSceneProps> = ({
   onSelectSquare,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
+  const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -33,7 +34,14 @@ export const Tower3DScene: React.FC<Tower3DSceneProps> = ({
     const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000);
     camera.position.set(0, 15, 32);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch {
+      setUnavailable(true);
+      return;
+    }
+    setUnavailable(false);
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -147,10 +155,11 @@ export const Tower3DScene: React.FC<Tower3DSceneProps> = ({
 
     // 6. Animação de Loop
     let animationFrameId: number;
-    let clock = new THREE.Clock();
+    const clock = new THREE.Clock();
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     const animate = () => {
-      animationFrameId = requestAnimationFrame(animate);
+      if (!motionPreference.matches) animationFrameId = requestAnimationFrame(animate);
       const elapsedTime = clock.getElapsedTime();
 
       // Rotação suave da torre
@@ -174,6 +183,12 @@ export const Tower3DScene: React.FC<Tower3DSceneProps> = ({
 
     animate();
 
+    const handleMotionChange = () => {
+      cancelAnimationFrame(animationFrameId);
+      animate();
+    };
+    motionPreference.addEventListener('change', handleMotionChange);
+
     // 7. Resize handler
     const handleResize = () => {
       if (!container) return;
@@ -182,23 +197,33 @@ export const Tower3DScene: React.FC<Tower3DSceneProps> = ({
       camera.aspect = newWidth / newHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(newWidth, newHeight);
+      if (motionPreference.matches) renderer.render(scene, camera);
     };
 
     window.addEventListener('resize', handleResize);
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      motionPreference.removeEventListener('change', handleMotionChange);
       cancelAnimationFrame(animationFrameId);
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
       }
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => material.dispose());
+        }
+      });
       renderer.dispose();
     };
   }, [currentSquare, totalSquares, floor]);
 
   return (
-    <div className="relative w-full h-[550px] rounded-2xl overflow-hidden bg-[#07090E] border border-slate-800 shadow-2xl">
-      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+    <div className="relative w-full h-[400px] rounded-xl overflow-hidden bg-[#07090E] border border-slate-800">
+      <div ref={mountRef} className="w-full h-full" aria-hidden="true" />
+      {unavailable && <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-slate-300">Visualização 3D indisponível. Seu progresso continua disponível nesta página.</p>}
       <div className="absolute top-4 left-4 z-10 pointer-events-none">
         <span className="px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur border border-indigo-500/30 text-indigo-300 text-xs font-mono font-bold">
           Andar {floor} · Casa {currentSquare} / {totalSquares}

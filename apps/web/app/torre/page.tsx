@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { apiClient } from '../lib/apiClient';
-import { Tower3DScene } from './components/Tower3DScene';
 import { TowerMerchantModal, type TowerItemView, type InventoryItemView, type ActiveEffectView } from './components/TowerMerchantModal';
 import {
   TowerChallengeModal,
@@ -13,6 +13,11 @@ import {
   TowerPartyPanel,
   type TowerPartyView,
 } from './components/TowerPartyPanel';
+
+const Tower3DScene = dynamic(
+  () => import('./components/Tower3DScene').then((mod) => mod.Tower3DScene),
+  { ssr: false, loading: () => <div className="h-[400px] rounded-xl bg-[#07090E]" role="status">Carregando tabuleiro...</div> },
+);
 
 interface TowerProgress {
   floor: number;
@@ -44,6 +49,7 @@ export default function TorrePage() {
   const [rolling, setRolling] = useState(false);
   const [lastRoll, setLastRoll] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState(false);
   const [notice, setNotice] = useState<{ message: string; successful: boolean } | null>(null);
 
   // Modais
@@ -53,38 +59,75 @@ export default function TorrePage() {
   const [inventory, setInventory] = useState<InventoryItemView[]>([]);
   const [activeEffects, setActiveEffects] = useState<ActiveEffectView[]>([]);
   const [party, setParty] = useState<TowerPartyView | null>(null);
+  const [merchantStatus, setMerchantStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [partyStatus, setPartyStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const merchantRequest = useRef(0);
+  const partyRequest = useRef(0);
+
+  const loadMerchant = async () => {
+    const request = ++merchantRequest.current;
+    setMerchantStatus('loading');
+    try {
+      const res = await apiClient.get('/tower/merchant');
+      if (!res.ok) throw new Error('Mercador indisponível');
+      const items = await res.json();
+      if (!Array.isArray(items)) throw new Error('Resposta inválida do mercador');
+      if (request === merchantRequest.current) {
+        setShopItems(items);
+        setMerchantStatus('ready');
+      }
+    } catch {
+      if (request === merchantRequest.current) setMerchantStatus('error');
+    }
+  };
+
+  const loadParty = async () => {
+    const request = ++partyRequest.current;
+    setPartyStatus('loading');
+    try {
+      const res = await apiClient.get('/tower/party');
+      if (!res.ok) throw new Error('Party indisponível');
+      const partyText = await res.text();
+      const partyData = partyText.trim() ? JSON.parse(partyText) : null;
+      if (partyData !== null && (!Array.isArray(partyData.members) || !Array.isArray(partyData.recentAdvances))) {
+        throw new Error('Resposta inválida da party');
+      }
+      if (request === partyRequest.current) {
+        setParty(partyData);
+        setPartyStatus('ready');
+      }
+    } catch {
+      if (request === partyRequest.current) setPartyStatus('error');
+    }
+  };
 
   const loadData = async () => {
+    void loadMerchant();
+    void loadParty();
     try {
-      const [progRes, invRes, shopRes, partyRes] = await Promise.all([
+      const [progRes, invRes] = await Promise.all([
         apiClient.get('/tower/progress'),
         apiClient.get('/tower/inventory'),
-        apiClient.get('/tower/merchant'),
-        apiClient.get('/tower/party'),
       ]);
 
-      if (progRes.ok) {
-        const progData = await progRes.json();
-        setProgress(progData);
+      if (!progRes.ok || !invRes.ok) {
+        throw new Error('Falha ao sincronizar com a Torre.');
       }
-
-      if (invRes.ok) {
-        const invData = await invRes.json();
-        setCoins(invData.coins || 0);
-        setInventory(invData.inventory || []);
-        setActiveEffects(invData.activeEffects || []);
+      const [progData, invData] = await Promise.all([
+        progRes.json(), invRes.json(),
+      ]);
+      if (!progData || typeof progData.floor !== 'number' || typeof progData.square !== 'number' ||
+          !invData || typeof invData.coins !== 'number' || !Array.isArray(invData.inventory) ||
+          !Array.isArray(invData.activeEffects)) {
+        throw new Error('Resposta inválida da Torre');
       }
-
-      if (shopRes.ok) {
-        const shopData = await shopRes.json();
-        setShopItems(shopData);
-      }
-
-      if (partyRes.ok) {
-        setParty(await partyRes.json());
-      }
+      setProgress(progData);
+      setCoins(invData.coins);
+      setInventory(invData.inventory);
+      setActiveEffects(invData.activeEffects);
+      setSyncError(false);
     } catch (err) {
-      setError('Falha ao sincronizar com a Torre.');
+      setSyncError(true);
     } finally {
       setLoading(false);
     }
@@ -95,7 +138,7 @@ export default function TorrePage() {
   }, []);
 
   const handleRollDice = async () => {
-    if (!progress || progress.movesLeftToday <= 0 || rolling) return;
+    if (!progress || progress.movesLeftToday <= 0 || progress.pendingChallenge || rolling || syncError) return;
     setRolling(true);
     setError(null);
     setNotice(null);
@@ -199,8 +242,8 @@ export default function TorrePage() {
           result.result === 'passed'
             ? 'Desafio concluído! Você avançou na Torre e recebeu as recompensas.'
             : result.result === 'timeout'
-              ? 'O tempo acabou. A penalidade da Torre foi aplicada.'
-              : 'Resposta incorreta. A penalidade da Torre foi aplicada.',
+              ? 'O tempo acabou. Confira sua posição na Torre.'
+              : 'Resposta incorreta. Confira sua posição na Torre.',
           result.feedback,
         ]
           .filter(Boolean)
@@ -214,152 +257,114 @@ export default function TorrePage() {
   const extraTimeQuantity =
     inventory.find((item) => item.itemCode === 'EXTRA_TIME')?.quantity ?? 0;
 
-  return (
-    <div className="min-h-screen bg-[#07090E] text-slate-100 p-4 md:p-8 font-sans">
-      <div className="max-w-6xl mx-auto space-y-6">
-        {/* Header Superior */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-2xl bg-[#0C0F17] border border-slate-800 shadow-xl">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold mb-2">
-              <span>🗼</span>
-              <span>Torre dos Desafios 3D · Modo Roguelike</span>
+  if (loading || syncError || !progress) {
+    return (
+      <main className="min-h-screen bg-[#07090E] p-4 text-slate-100 md:p-8">
+        <div className="mx-auto max-w-6xl rounded-2xl border border-slate-800 bg-[#0C0F17] p-6">
+          <h1 className="text-2xl font-bold text-white">Torre de Desafios</h1>
+          {loading ? (
+            <p role="status" className="mt-3 text-sm text-slate-300">Carregando seu progresso na Torre...</p>
+          ) : (
+            <div role="alert" className="mt-3 space-y-3 text-sm text-rose-300">
+              <p>Não foi possível sincronizar a Torre. Tente novamente.</p>
+              <button type="button" onClick={() => { setLoading(true); void loadData(); }} className="rounded-lg border border-rose-400 px-4 py-2 font-semibold text-white hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Tentar novamente</button>
             </div>
-            <h1 className="text-2xl font-extrabold text-white">
-              Andar {progress?.floor || 1} · {progress?.square || 0} / 30 Casas
-            </h1>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Role o dado diário para ascender. Erros ativam a penalidade de recuo (Origem - 1).
-            </p>
-          </div>
-
-          {/* HUD de Recursos */}
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Moedas */}
-            <div className="px-4 py-2.5 rounded-xl bg-[#121624] border border-slate-700/80 flex items-center gap-2">
-              <span className="text-base">🪙</span>
-              <div>
-                <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Moedas</div>
-                <div className="text-sm font-extrabold text-amber-400 font-mono">{coins}</div>
-              </div>
-            </div>
-
-            {/* Jogadas Diárias */}
-            <div className="px-4 py-2.5 rounded-xl bg-[#121624] border border-slate-700/80 flex items-center gap-2">
-              <span className="text-base">🎲</span>
-              <div>
-                <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Jogadas Hoje</div>
-                <div className="text-sm font-extrabold text-indigo-400 font-mono">
-                  {progress?.movesLeftToday ?? 0} / {progress?.dailyMovesLimit ?? 3}
-                </div>
-              </div>
-            </div>
-
-            {/* Botão Mercador */}
-            <button
-              onClick={() => setIsMerchantOpen(true)}
-              className="px-4 py-3 rounded-xl bg-purple-600/20 border border-purple-500/40 hover:bg-purple-600/30 text-purple-300 text-xs font-bold transition-all flex items-center gap-2"
-            >
-              <span>🧙‍♂️</span>
-              <span>Mercador & Inventário</span>
-            </button>
-          </div>
+          )}
         </div>
+      </main>
+    );
+  }
 
-        {/* Alerta de erro */}
+  return (
+    <main className="min-h-screen bg-[#07090E] p-4 font-sans text-slate-100 md:p-8">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <header className="flex flex-col justify-between gap-5 rounded-2xl border border-slate-800 bg-[#0C0F17] p-6 shadow-xl md:flex-row md:items-center">
+          <div>
+            <Link href="/dashboard" className="text-xs font-semibold text-indigo-300 hover:text-white">← Voltar ao painel</Link>
+            <p className="mt-3 text-xs font-bold uppercase tracking-wider text-amber-400">Torre de Desafios</p>
+            <h1 className="mt-1 text-2xl font-extrabold text-white">Andar {progress.floor} · Casa {progress.square} / 30</h1>
+            <p className="mt-2 text-sm text-slate-400">Role o dado e resolva os desafios para avançar na Torre.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="rounded-xl border border-slate-700 bg-[#121624] px-4 py-2.5">
+              <div className="text-xs font-bold text-slate-400">Moedas</div>
+              <div className="font-mono font-bold text-amber-400">{coins}</div>
+            </div>
+            <div className="rounded-xl border border-slate-700 bg-[#121624] px-4 py-2.5">
+              <div className="text-xs font-bold text-slate-400">Jogadas hoje</div>
+              <div className="font-mono font-bold text-indigo-300">{progress.movesLeftToday} / {progress.dailyMovesLimit}</div>
+            </div>
+            <button type="button" onClick={() => setIsMerchantOpen(true)} className="rounded-xl border border-purple-500/40 bg-purple-600/20 px-4 py-3 text-xs font-bold text-purple-200 hover:bg-purple-600/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Mercador &amp; Inventário</button>
+          </div>
+        </header>
+
         {error && (
-          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center justify-between">
+          <div role="alert" className="flex items-center justify-between gap-4 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-300">
             <span>{error}</span>
-            <button onClick={() => setError(null)} className="text-rose-400 hover:text-white">✕</button>
+            <button type="button" onClick={() => setError(null)} aria-label="Dispensar erro" className="text-rose-300 hover:text-white">✕</button>
           </div>
         )}
         {notice && (
-          <div
-            role="status"
-            className={`rounded-xl border p-4 text-xs ${
-              notice.successful
-                ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-200'
-                : 'border-amber-500/20 bg-amber-500/10 text-amber-200'
-            }`}
-          >
+          <div role="status" className={`rounded-xl border p-4 text-sm ${notice.successful ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-200' : 'border-amber-500/20 bg-amber-500/10 text-amber-200'}`}>
             {notice.message}
           </div>
         )}
 
-        {/* Tabuleiro 3D com Three.js */}
-        <div className="relative">
-          <Tower3DScene
-            floor={progress?.floor || 1}
-            currentSquare={progress?.square || 0}
-            totalSquares={30}
-          />
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <section aria-labelledby="tower-arena-heading" className="space-y-4 rounded-2xl border border-slate-800 bg-[#0C0F17] p-5 shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">Sua jornada · Andar {progress.floor}</span>
+              <span className="text-xs text-slate-400">Casa {progress.square} de 30</span>
+            </div>
+            <h2 id="tower-arena-heading" className="text-lg font-bold text-white">Arena da Torre</h2>
+            <Tower3DScene floor={progress.floor} currentSquare={progress.square} totalSquares={30} />
+            <div className="space-y-2 rounded-xl border border-slate-800 bg-[#07090E] p-4">
+              <div className="flex justify-between gap-2 text-xs text-slate-300"><span>Progresso no andar</span><span>{progress.square} / 30 casas</span></div>
+              <progress className="h-2 w-full accent-indigo-500" value={progress.square} max={30} aria-label="Progresso no andar" />
+            </div>
+          </section>
 
-          {/* Painel Flutuante de Ação (Rolar Dado) */}
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2">
-            {lastRoll && (
-              <div className="px-4 py-1.5 rounded-full bg-indigo-500 text-white font-mono text-xs font-black shadow-lg animate-bounce">
-                🎲 Você rolou {lastRoll}!
-              </div>
-            )}
-
-            <button
-              type="button"
-              disabled={rolling || (progress?.movesLeftToday ?? 0) <= 0 || !!progress?.pendingChallenge}
-              onClick={handleRollDice}
-              className={`px-8 py-4 rounded-2xl font-black text-sm uppercase tracking-wider transition-all shadow-2xl flex items-center gap-3 ${
-                progress?.pendingChallenge
-                  ? 'bg-amber-600 text-white animate-pulse'
-                  : (progress?.movesLeftToday ?? 0) > 0
-                  ? 'bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white shadow-indigo-500/30 scale-105 active:scale-95'
-                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-              }`}
-            >
-              <span className="text-xl">🎲</span>
-              <span>
-                {rolling
-                  ? 'Rolando dados...'
-                  : progress?.pendingChallenge
-                  ? 'Desafio Pendente!'
-                  : (progress?.movesLeftToday ?? 0) > 0
-                  ? 'Rolar Dado da Torre'
-                  : 'Jogadas Esgotadas Hoje'}
-              </span>
+          <section aria-labelledby="tower-turn-heading" className="space-y-4 rounded-2xl border border-slate-800 bg-[#0C0F17] p-5 shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="tower-turn-heading" className="text-lg font-bold text-white">Sua próxima jogada</h2>
+              <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-semibold text-indigo-300">{progress.movesLeftToday} jogadas restantes</span>
+            </div>
+            <p className="text-sm leading-relaxed text-slate-400">Role o dado para encontrar um desafio. Uma resposta incorreta ou tempo esgotado pode causar recuo.</p>
+            <div className="rounded-xl border border-slate-800 bg-[#07090E] p-4 text-sm text-slate-300" aria-live="polite">
+              {progress.pendingChallenge
+                ? `Desafio pendente no andar ${progress.pendingChallenge.floor}, casa ${progress.pendingChallenge.toSquare}.`
+                : lastRoll !== null
+                  ? `Último dado: ${lastRoll}.`
+                  : progress.movesLeftToday > 0
+                    ? 'Tudo pronto para sua próxima jogada.'
+                    : 'Suas jogadas de hoje acabaram.'}
+            </div>
+            <button type="button" disabled={rolling || progress.movesLeftToday <= 0 || !!progress.pendingChallenge} onClick={handleRollDice} className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400">
+              {rolling ? 'Rolando dado...' : progress.pendingChallenge ? 'Desafio pendente' : progress.movesLeftToday > 0 ? 'Rolar dado da Torre' : 'Jogadas esgotadas hoje'}
             </button>
-          </div>
+          </section>
         </div>
 
-        <TowerPartyPanel
-          party={party}
-          onCreate={handleCreateParty}
-          onJoin={handleJoinParty}
-          onLeave={handleLeaveParty}
-          onRefresh={loadData}
-        />
-
-        {/* Modal de Desafio Cronometrado */}
-        {progress?.pendingChallenge && (
-          <TowerChallengeModal
-            challenge={progress.pendingChallenge}
-            hasShield={hasShield}
-            extraTimeQuantity={extraTimeQuantity}
-            onSubmit={handleSubmitChallenge}
-            onUseExtraTime={() => handleUseItem('EXTRA_TIME')}
-            onAskOracle={handleAskOracle}
-          />
+        {partyStatus === 'ready' ? (
+          <TowerPartyPanel party={party} onCreate={handleCreateParty} onJoin={handleJoinParty} onLeave={handleLeaveParty} onRefresh={loadParty} />
+        ) : (
+          <section aria-labelledby="tower-party-status" className="rounded-2xl border border-slate-800 bg-[#0C0F17] p-5">
+            <h2 id="tower-party-status" className="font-bold text-white">Party assíncrona</h2>
+            {partyStatus === 'loading' ? (
+              <p role="status" className="mt-3 text-sm text-slate-300">Carregando party...</p>
+            ) : (
+              <div role="alert" className="mt-3 space-y-3 text-sm text-rose-300">
+                <p>Não foi possível carregar sua party.</p>
+                <button type="button" onClick={() => void loadParty()} className="rounded-lg border border-rose-400 px-3 py-2 font-semibold text-white hover:bg-rose-500/20">Tentar novamente</button>
+              </div>
+            )}
+          </section>
         )}
-
-        {/* Modal do Mercador & Inventário */}
-        <TowerMerchantModal
-          isOpen={isMerchantOpen}
-          onClose={() => setIsMerchantOpen(false)}
-          coins={coins}
-          items={shopItems}
-          inventory={inventory}
-          activeEffects={activeEffects}
-          onBuyItem={handleBuyItem}
-          onUseItem={handleUseItem}
-          partyMembers={party?.members ?? []}
-        />
+        {progress.pendingChallenge && (
+          <TowerChallengeModal challenge={progress.pendingChallenge} hasShield={hasShield} extraTimeQuantity={extraTimeQuantity} onSubmit={handleSubmitChallenge} onUseExtraTime={() => handleUseItem('EXTRA_TIME')} onAskOracle={handleAskOracle} />
+        )}
+        <TowerMerchantModal isOpen={isMerchantOpen} onClose={() => setIsMerchantOpen(false)} coins={coins} items={shopItems} merchantStatus={merchantStatus} onRetryMerchant={loadMerchant} inventory={inventory} activeEffects={activeEffects} onBuyItem={handleBuyItem} onUseItem={handleUseItem} partyMembers={partyStatus === 'ready' ? party?.members ?? [] : null} />
       </div>
-    </div>
+    </main>
   );
 }

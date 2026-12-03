@@ -38,22 +38,24 @@ export default function ProjetosGuiadosPage() {
   const [starting, setStarting] = useState(false);
   const [startResult, setStartResult] = useState<{ repoUrl: string; repoName: string } | null>(null);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await apiClient.get('/guided-projects');
-        if (res.ok) {
-          const data = await res.json();
-          setProjects(data);
-          if (data.length > 0) setSelectedProject(data[0]);
-        }
-      } catch (err) {
-        setError('Não foi possível carregar os projetos no momento.');
-      } finally {
-        setLoading(false);
-      }
+  async function loadProjects() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiClient.get('/guided-projects');
+      if (!res.ok) throw new Error('Não foi possível carregar os projetos no momento.');
+      const data: GuidedProject[] = await res.json();
+      setProjects(data);
+      setSelectedProject(data[0] ?? null);
+    } catch {
+      setError('Não foi possível carregar os projetos no momento.');
+    } finally {
+      setLoading(false);
     }
-    load();
+  }
+
+  useEffect(() => {
+    void loadProjects();
   }, []);
 
   const handleStartProject = async (projectId: string) => {
@@ -77,22 +79,30 @@ export default function ProjetosGuiadosPage() {
   return (
     <div className="min-h-screen bg-[#070A12] text-[#F4F4F5] p-6 md:p-10 font-sans">
       <div className="max-w-6xl mx-auto space-y-8">
-        {/* Header */}
+        <nav aria-label="Modo de prática" className="flex flex-wrap gap-2 rounded-2xl border border-[#22293F] bg-[#0D111C] p-3 text-sm font-semibold">
+          <Link href="/desafios" className="rounded-xl px-4 py-2 text-[#CBD5E1] hover:bg-[#161B2E]">Desafios práticos</Link>
+          <Link href="/projetos" aria-current="page" className="rounded-xl bg-[#8257E5]/20 px-4 py-2 text-[#E9D5FF]">Projetos com repositório</Link>
+        </nav>
+
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#8257E5]/15 border border-[#8257E5]/35 text-[#C4B5FD] text-xs font-mono font-semibold mb-3">
-            <span>Esteira DevOps & Projetos Guiados Júnior/Pleno</span>
+            <span>Portfólio prático · Repositórios Gitea</span>
           </div>
           <h1 className="text-3xl font-semibold text-[#F4F4F5] tracking-tight font-brand">
-            Projetos Práticos do Mundo Real
+            Projetos guiados por etapas
           </h1>
           <p className="text-[#94A3B8] text-sm mt-1 max-w-2xl">
-            Desenvolva soluções completas com esteira CI/CD real e pluggável (Gitea Actions, GitHub Actions, Jenkins, Docker e SonarQube).
-            Seu código é auditado automaticamente e bônus de Clean Code multiplicam seu XP.
+            Explore os projetos disponíveis, consulte suas etapas e inicie um repositório para praticar.
           </p>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-[#94A3B8]">Carregando catálogo de projetos...</div>
+          <div role="status" className="p-12 text-center text-[#94A3B8]">Carregando catálogo de projetos...</div>
+        ) : error && !selectedProject ? (
+          <div role="alert" className="p-8 rounded-2xl bg-[#0D111C] border border-[#F75A68]/30 text-[#F4F4F5]">
+            <p>{error}</p>
+            <button type="button" onClick={() => void loadProjects()} className="mt-4 rounded-xl bg-[#8257E5] px-4 py-2 text-sm font-semibold text-white">Tentar novamente</button>
+          </div>
         ) : projects.length === 0 ? (
           <div className="p-8 rounded-2xl bg-[#0D111C] border border-[#22293F] text-center text-[#94A3B8]">
             Nenhum projeto guiado disponível no momento.
@@ -109,12 +119,15 @@ export default function ProjetosGuiadosPage() {
                 return (
                   <button
                     key={p.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    disabled={starting}
                     onClick={() => {
                       setSelectedProject(p);
                       setStartResult(null);
                       setError(null);
                     }}
-                    className={`w-full text-left p-4 rounded-xl border transition-colors ${
+                    className={`w-full text-left p-4 rounded-xl border transition-colors disabled:opacity-50 ${
                       isSelected
                         ? 'bg-[#161B2E] border-[#8257E5]'
                         : 'bg-[#0D111C] border-[#22293F] hover:border-[#8257E5]/50'
@@ -129,6 +142,14 @@ export default function ProjetosGuiadosPage() {
                       </span>
                     </div>
                     <div className="font-semibold text-[#F4F4F5] text-sm mb-2">{p.title}</div>
+                    <p className="text-xs text-[#94A3B8] mb-3">{p.description}</p>
+                    <p className="text-xs text-[#C4B5FD] mb-3">
+                      {p.userProgress?.status === 'in_progress'
+                        ? `Sprint ${p.userProgress.currentSprint} em andamento`
+                        : p.userProgress?.status === 'completed'
+                          ? 'Concluído'
+                          : p.userProgress ? 'Status indisponível' : 'Não iniciado'}
+                    </p>
                     <div className="flex flex-wrap gap-1.5">
                       {p.techStack.slice(0, 4).map((tech) => (
                         <span
@@ -202,7 +223,7 @@ export default function ProjetosGuiadosPage() {
                     <ul className="space-y-2 mt-2">
                       {selectedProject.prerequisites.map((pr) => (
                         <li key={pr.id} className="flex items-center gap-2.5 text-xs text-[#CBD5E1]">
-                          <span className="text-[#04D361]">✓</span>
+                          <span aria-hidden="true" className="text-[#C4B5FD]">•</span>
                           <span>{pr.title}</span>
                         </li>
                       ))}
@@ -243,7 +264,7 @@ export default function ProjetosGuiadosPage() {
 
                   {/* Alerta de Erro */}
                   {error && (
-                    <div className="p-3.5 rounded-xl bg-[#F75A68]/10 border border-[#F75A68]/30 text-[#F75A68] text-xs">
+                    <div role="alert" className="p-3.5 rounded-xl bg-[#F75A68]/10 border border-[#F75A68]/30 text-[#F75A68] text-xs">
                       {error}
                     </div>
                   )}

@@ -107,6 +107,9 @@ export default function DesafiosPage() {
   );
 
   async function load() {
+    setLoading(true);
+    setError(null);
+    setLeagueError(null);
     try {
       const current = await getCurrentChallenge();
       setChallenge(current);
@@ -296,6 +299,10 @@ export default function DesafiosPage() {
         />
 
         <main className="p-4 md:p-8 space-y-6 flex-1 max-w-7xl w-full mx-auto">
+        <nav aria-label="Modo de prática" className="flex flex-wrap gap-2 rounded-2xl border border-[#22293F] bg-[#0D111C] p-3 text-sm font-semibold">
+          <Link href="/desafios" aria-current="page" className="rounded-xl bg-[#8257E5]/20 px-4 py-2 text-[#E9D5FF]">Desafios práticos</Link>
+          <Link href="/projetos" className="rounded-xl px-4 py-2 text-[#CBD5E1] hover:bg-[#161B2E]">Projetos com repositório</Link>
+        </nav>
         <Link
           href="/dashboard"
           className="inline-flex items-center gap-1.5 text-xs font-mono text-[#94A3B8] hover:text-white transition-colors mb-2"
@@ -315,9 +322,14 @@ export default function DesafiosPage() {
         <p className="text-sm text-[#94A3B8] mt-2 max-w-2xl leading-relaxed">
           Pratique com o editor e envie sua solução para avaliação. Os resultados dos testes aparecem junto ao desafio.
         </p>
-        {error && <p className="text-sm text-red-400 mt-4">{error}</p>}
+        {error && (
+          <div role="alert" className="text-sm text-red-400 mt-4">
+            <p>{error}</p>
+            <button type="button" onClick={() => void load()} className="mt-2 text-white underline">Tentar novamente</button>
+          </div>
+        )}
 
-        {!challenge && (
+        {!challenge && !error && (
           <p className="text-sm text-zinc-400 mt-6">
             Nenhum desafio ativo no momento. Volte na próxima semana.
           </p>
@@ -580,10 +592,10 @@ export default function DesafiosPage() {
         <section className="mt-8 max-w-3xl">
           <h2 className="font-bold text-white">Minhas ligas</h2>
           {leagueError ? (
-            <p className="text-sm text-zinc-400 mt-2">
-              As ligas persistentes fazem parte dos planos pagos. Quando houver um
-              desafio ativo, ele aparece aqui com o ranking da semana.
-            </p>
+            <div role="alert" className="text-sm text-zinc-400 mt-2">
+              <p>{leagueError}</p>
+              <button type="button" onClick={() => void load()} className="mt-2 text-white underline">Tentar novamente</button>
+            </div>
           ) : leagues.length === 0 ? (
             <p className="text-sm text-zinc-400 mt-2">
               Nenhuma liga ainda — participe de um desafio para entrar na sua liga.

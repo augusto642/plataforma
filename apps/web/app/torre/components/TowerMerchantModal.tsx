@@ -30,11 +30,13 @@ interface TowerMerchantModalProps {
   onClose: () => void;
   coins: number;
   items: TowerItemView[];
+  merchantStatus: 'loading' | 'ready' | 'error';
+  onRetryMerchant: () => Promise<void>;
   inventory: InventoryItemView[];
   activeEffects: ActiveEffectView[];
   onBuyItem: (itemCode: string) => Promise<void>;
   onUseItem: (itemCode: string, targetUserId?: string) => Promise<void>;
-  partyMembers: TowerPartyMemberView[];
+  partyMembers: TowerPartyMemberView[] | null;
 }
 
 export const TowerMerchantModal: React.FC<TowerMerchantModalProps> = ({
@@ -42,6 +44,8 @@ export const TowerMerchantModal: React.FC<TowerMerchantModalProps> = ({
   onClose,
   coins,
   items,
+  merchantStatus,
+  onRetryMerchant,
   inventory,
   activeEffects,
   onBuyItem,
@@ -52,7 +56,7 @@ export const TowerMerchantModal: React.FC<TowerMerchantModalProps> = ({
   const [busyCode, setBusyCode] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [selectedTargetUserId, setSelectedTargetUserId] = useState('');
-  const bananaTargets = partyMembers.filter((member) => !member.isCurrentUser);
+  const bananaTargets = (partyMembers ?? []).filter((member) => !member.isCurrentUser);
   const targetUserId = bananaTargets.some((member) => member.id === selectedTargetUserId)
     ? selectedTargetUserId
     : bananaTargets[0]?.id ?? '';
@@ -167,8 +171,16 @@ export const TowerMerchantModal: React.FC<TowerMerchantModalProps> = ({
 
         {/* Content */}
         <div className="p-5 overflow-y-auto space-y-3 flex-1">
-          {activeTab === 'shop' ? (
+          {activeTab === 'shop' && merchantStatus === 'loading' ? (
+            <p role="status" className="text-sm text-slate-300">Carregando itens do mercador...</p>
+          ) : activeTab === 'shop' && merchantStatus === 'error' ? (
+            <div role="alert" className="space-y-3 text-sm text-rose-300">
+              <p>Não foi possível carregar os itens do mercador.</p>
+              <button type="button" onClick={() => void onRetryMerchant()} className="rounded-lg border border-rose-400 px-3 py-2 font-semibold text-white hover:bg-rose-500/20">Tentar novamente</button>
+            </div>
+          ) : activeTab === 'shop' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {items.length === 0 && <p className="text-sm text-slate-400">Nenhum item disponível no momento.</p>}
               {items.map((it) => {
                 const canAfford = coins >= it.costCoins;
                 const isBuying = busyCode === it.code;
@@ -240,7 +252,7 @@ export const TowerMerchantModal: React.FC<TowerMerchantModalProps> = ({
                                 className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0C0F17] px-3 py-2 text-sm text-white disabled:opacity-50"
                               >
                                 {bananaTargets.length === 0 ? (
-                                  <option value="">Entre em uma party com outro integrante</option>
+                                  <option value="">{partyMembers === null ? 'Dados da party indisponíveis' : 'Entre em uma party com outro integrante'}</option>
                                 ) : (
                                   bananaTargets.map((member) => (
                                     <option key={member.id} value={member.id}>

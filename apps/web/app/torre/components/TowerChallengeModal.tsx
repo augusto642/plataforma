@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface PendingChallenge {
   activityId: string | null;
@@ -48,10 +48,17 @@ export const TowerChallengeModal: React.FC<TowerChallengeModalProps> = ({
   const [oracleHint, setOracleHint] = useState<string | null>(null);
   const [askingOracle, setAskingOracle] = useState(false);
   const [usingExtraTime, setUsingExtraTime] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const challengeKey = challenge
     ? `${challenge.floor}:${challenge.toSquare}:${challenge.activityId}`
     : null;
   const deadlineAt = challenge?.deadlineAt;
+
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    return () => previousFocus?.focus();
+  }, []);
 
   useEffect(() => {
     setSelectedChoice(null);
@@ -122,8 +129,34 @@ export const TowerChallengeModal: React.FC<TowerChallengeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
-      <div className="w-full max-w-3xl bg-[#0C0F17] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md motion-safe:animate-fade-in">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tower-challenge-title"
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key !== 'Tab') return;
+          const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+          );
+          if (!focusable?.length) {
+            event.preventDefault();
+            return;
+          }
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }}
+        className="w-full max-w-3xl bg-[#0C0F17] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+      >
         {/* Header com Cronômetro */}
         <div className="p-5 border-b border-slate-800 bg-[#121624] flex items-center justify-between">
           <div>
@@ -135,13 +168,13 @@ export const TowerChallengeModal: React.FC<TowerChallengeModalProps> = ({
                 {challenge.squareType}
               </span>
             </div>
-            <h2 className="text-lg font-bold text-white font-heading">
+            <h2 id="tower-challenge-title" className="text-lg font-bold text-white font-heading">
               {challenge.objective?.title ?? 'Desafio de Código'}
             </h2>
           </div>
 
           <div className="text-right">
-            <div className={`text-2xl font-black font-mono tracking-tight ${isUrgent ? 'text-rose-500 animate-pulse' : 'text-emerald-400'}`}>
+            <div className={`text-2xl font-black font-mono tracking-tight ${isUrgent ? 'text-rose-400 motion-safe:animate-pulse' : 'text-emerald-400'}`}>
               ⏱️ {String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:{String(secondsLeft % 60).padStart(2, '0')}
             </div>
             <div className="text-[10px] text-slate-400 font-mono">tempo restante</div>
@@ -237,7 +270,7 @@ export const TowerChallengeModal: React.FC<TowerChallengeModalProps> = ({
           ) : (
             <>
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                <label htmlFor="tower-solution" className="text-xs font-bold text-slate-300 uppercase tracking-wider">
                   Escreva o código da solução:
                 </label>
                 <button
@@ -251,6 +284,7 @@ export const TowerChallengeModal: React.FC<TowerChallengeModalProps> = ({
                 </button>
               </div>
               <textarea
+                id="tower-solution"
                 rows={10}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
@@ -260,7 +294,7 @@ export const TowerChallengeModal: React.FC<TowerChallengeModalProps> = ({
           )}
 
           {error && (
-            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
+            <div role="alert" className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
               {error}
             </div>
           )}
