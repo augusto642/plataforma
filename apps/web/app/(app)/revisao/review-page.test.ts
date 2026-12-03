@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import RevisaoPage from './page';
 
-const auth = vi.hoisted(() => ({ user: null, isLoading: false }));
+const auth = vi.hoisted(() => ({ user: null as { id: string } | null, isLoading: false }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 
 describe('acesso offline a revisões', () => {
@@ -12,5 +12,13 @@ describe('acesso offline a revisões', () => {
     expect(html).toContain('Não foi possível verificar sua sessão');
     expect(html).toContain('sua fila continua neste navegador');
     expect(html).not.toContain('Sincronizar agora');
+  });
+
+  it('não disponibiliza dados antigos sem titular para outra conta', () => {
+    auth.user = { id: 'outra-conta' };
+    const html = renderToStaticMarkup(React.createElement(RevisaoPage));
+    expect(html).toContain('Revisões antigas sem identificação de conta');
+    expect(html).not.toContain('Baixar cópia dos dados antigos');
+    auth.user = null;
   });
 });

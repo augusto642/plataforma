@@ -7,6 +7,11 @@
 3. Check `docker compose ps` and the API health endpoint before considering a release complete. Keep the previous image tags available until the new release is healthy.
 4. Do not enable external job research, live billing, or OAuth until the corresponding provider credentials, budgets, callback URLs, and webhook secrets are configured.
 
+Offline review synchronization requires the updated API and web client. Deploy the API
+before or with the web client; older clients without `expectedUserId` receive a
+conflict and cannot sync until refreshed. Legacy review queues without an account
+owner remain on the device and are not automatically imported or deleted.
+
 ## Dedicated Piston runner
 
 The upstream Piston container requires `privileged: true`; do not run it on the application host in production. Provision a separate, disposable VM connected to the API host over an encrypted private network (for example, WireGuard), then run the worker stack from the repository root:
