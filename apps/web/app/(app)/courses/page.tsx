@@ -6,6 +6,7 @@ import type { CatalogCourse } from '../../lib/catalog';
 import { courseLanguage, languageLabel, mapCatalogCourse } from '../../lib/catalog';
 import {
   extractCoursesProgress,
+  matchesCatalogSearch,
   pickActiveProgress,
   progressByCourseSlug,
 } from './utils';
@@ -87,16 +88,11 @@ function CoursesCatalogPage({
   }, [allCourses]);
 
   const filteredCourses = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
     return allCourses.filter((course) => {
       if (selectedChip !== 'Todos' && languageLabel(courseLanguage(course)) !== selectedChip) {
         return false;
       }
-      if (!query) return true;
-      return (
-        course.title.toLowerCase().includes(query) ||
-        course.description.toLowerCase().includes(query)
-      );
+      return matchesCatalogSearch(course, searchQuery);
     });
   }, [allCourses, searchQuery, selectedChip]);
 
@@ -128,13 +124,13 @@ function CoursesCatalogPage({
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-[#22293F]">
             <div>
               <span className="font-mono text-[11px] text-[#C4B5FD] font-semibold uppercase tracking-wider block mb-1">
-                MATRIZ CURRICULAR DE ENGENHARIA
+                APRENDER · CURSOS POR TECNOLOGIA
               </span>
               <h1 className="font-brand text-2xl md:text-3xl text-[#F4F4F5] font-semibold tracking-tight">
-                Especializações Técnicas &amp; Labs Práticos
+                Catálogo de cursos
               </h1>
               <p className="text-sm text-[#94A3B8] mt-2 max-w-2xl leading-relaxed">
-                Especializações modulares com baterias de testes unitários em sandbox isolado, design de software e acompanhamento socrático contínuo da Tutora Lumi.
+                Explore os cursos disponíveis e encontre seu próximo passo.
               </p>
             </div>
 
@@ -144,7 +140,7 @@ function CoursesCatalogPage({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#161B2E] hover:border-[#8257E5]/60 border border-[#22293F] text-[#F4F4F5] text-xs font-semibold transition-colors"
               >
                 <MaterialIcon name="auto_awesome" className="text-[16px] text-[#C4B5FD]" />
-                <span>Trilha Personalizada IA</span>
+                <span>Ver trilha sugerida</span>
               </Link>
             </div>
           </div>
@@ -199,15 +195,20 @@ function CoursesCatalogPage({
               </button>
             </div>
           ) : filteredCourses.length > 0 ? (
-            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredCourses.map((course) => (
-                <CourseCard
-                  key={course.slug}
-                  course={course}
-                  progress={progressMap.get(course.slug)}
-                />
-              ))}
-            </section>
+            <>
+              <p className="text-sm text-[#94A3B8]" role="status">
+                <strong className="text-[#F4F4F5]">{filteredCourses.length}</strong> de {allCourses.length} cursos
+              </p>
+              <section aria-label="Cursos disponíveis" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredCourses.map((course) => (
+                  <CourseCard
+                    key={course.slug}
+                    course={course}
+                    progress={progressMap.get(course.slug)}
+                  />
+                ))}
+              </section>
+            </>
           ) : allCourses.length === 0 ? (
             <div className="bg-[#0D111C] border border-[#22293F] rounded-2xl p-12 text-center my-8">
               <div className="w-12 h-12 rounded-xl bg-[#161B2E] border border-[#22293F] text-[#C4B5FD] flex items-center justify-center mx-auto mb-3">

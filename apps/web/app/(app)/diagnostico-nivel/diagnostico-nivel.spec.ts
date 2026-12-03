@@ -105,6 +105,9 @@ describe('DiagnosticoNivelPage', () => {
     expect(html).toContain('Você já programou antes?');
     expect(html).toContain('Não, nunca programei');
     expect(html).toContain('Sim, já programei');
+    expect(html).toContain('aria-label="Etapas do diagnóstico"');
+    expect(html).toContain('aria-current="step"');
+    expect(html).toContain('aria-pressed="false"');
     expect(html).not.toContain('Protótipo visual isolado');
   });
 });

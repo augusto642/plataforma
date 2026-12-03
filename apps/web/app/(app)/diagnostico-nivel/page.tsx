@@ -251,9 +251,20 @@ function DiagnosticoNivelContent() {
 
       <main className={styles.shell}>
         <div className={styles.stepBar}>
-          <span>{stepLabel}</span>
-          <span>Diagnóstico rápido de nível</span>
+          <span aria-live="polite">{stepLabel}</span>
+          <span>Diagnóstico rápido de nível · Sem alterar XP</span>
         </div>
+        <nav className={styles.stepper} aria-label="Etapas do diagnóstico">
+          {([
+            ['questions', '1. Experiência'],
+            ['challenge', '2. Leitura de código'],
+            ['result', '3. Resultado'],
+          ] as const).map(([id, label]) => (
+            <span key={id} className={`${styles.stepPill} ${step === id ? styles.stepPillActive : ''}`} aria-current={step === id ? 'step' : undefined}>
+              {label}
+            </span>
+          ))}
+        </nav>
 
         <section className={styles.card} data-enter="card">
           <div className={styles.accentBar} data-accent-bar aria-hidden="true" />
@@ -270,11 +281,10 @@ function DiagnosticoNivelContent() {
 
               <div className={styles.questionBlock}>
                 <span className={styles.questionLabel}>1. Você já programou antes?</span>
-                <div className={styles.choiceGrid} role="radiogroup" aria-label="Você já programou antes?">
+                <div className={styles.choiceGrid} role="group" aria-label="Você já programou antes?">
                   <button
                     type="button"
-                    role="radio"
-                    aria-checked={hasProgrammed === 'no'}
+                    aria-pressed={hasProgrammed === 'no'}
                     className={`${styles.choiceBtn} ${hasProgrammed === 'no' ? styles.choiceBtnSelected : ''}`}
                     onClick={() => setHasProgrammed('no')}
                   >
@@ -283,8 +293,7 @@ function DiagnosticoNivelContent() {
                   </button>
                   <button
                     type="button"
-                    role="radio"
-                    aria-checked={hasProgrammed === 'yes'}
+                    aria-pressed={hasProgrammed === 'yes'}
                     className={`${styles.choiceBtn} ${hasProgrammed === 'yes' ? styles.choiceBtnSelected : ''}`}
                     onClick={() => setHasProgrammed('yes')}
                   >
@@ -297,15 +306,14 @@ function DiagnosticoNivelContent() {
               {hasProgrammed === 'yes' && (
                 <div className={styles.questionBlock}>
                   <span className={styles.questionLabel}>2. Em qual linguagem você se sente mais confortável?</span>
-                  <div className={styles.langGrid} role="radiogroup" aria-label="Linguagem">
+                  <div className={styles.langGrid} role="group" aria-label="Linguagem">
                     {PRIOR_LANGUAGES.map((lang) => {
                       const active = language === lang.id;
                       return (
                         <button
                           key={lang.id}
                           type="button"
-                          role="radio"
-                          aria-checked={active}
+                          aria-pressed={active}
                           className={`${styles.langBtn} ${active ? styles.langBtnSelected : ''}`}
                           onClick={() => setLanguage(lang.id)}
                         >

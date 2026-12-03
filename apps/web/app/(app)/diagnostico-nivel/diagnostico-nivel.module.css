@@ -111,6 +111,27 @@
   color: var(--proto-muted);
 }
 
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stepPill {
+  padding: 7px 12px;
+  border: 1px solid var(--proto-line);
+  border-radius: 999px;
+  background: var(--proto-surface);
+  color: var(--proto-muted-strong);
+  font-size: 0.78rem;
+}
+
+.stepPillActive {
+  border-color: var(--proto-cyan);
+  background: rgba(130, 87, 229, 0.16);
+  color: var(--proto-ink);
+}
+
 .card {
   position: relative;
   border: 1px solid rgba(255, 255, 255, 0.09);

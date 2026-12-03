@@ -1,4 +1,11 @@
 import type { CourseDetail, CourseListItem, CourseProgressEntry } from './types';
+import { courseLanguage, languageLabel, type CatalogCourse } from '../../lib/catalog';
+
+export function matchesCatalogSearch(course: CatalogCourse, query: string): boolean {
+  const normalized = query.trim().toLowerCase();
+  return !normalized || [course.title, course.description, languageLabel(courseLanguage(course))]
+    .some((value) => value.toLowerCase().includes(normalized));
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object';

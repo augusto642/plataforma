@@ -42,4 +42,26 @@ describe('CourseCard — visual Stitch v2', () => {
     expect(html).toContain('href="/courses/rust-na-pratica"');
     expect(html).not.toContain('/cursos/');
   });
+
+  it('mostra progresso somente quando há matrícula real', () => {
+    const course = {
+      slug: 'python',
+      title: 'Python',
+      description: '',
+      activityCount: 2,
+      activities: [{ title: 'Introdução', language: 'python' }],
+    };
+    const withoutProgress = renderToString(React.createElement(CourseCard, { course }));
+    expect(withoutProgress).not.toContain('role="progressbar"');
+    const html = renderToString(React.createElement(CourseCard, {
+      course,
+      progress: {
+        courseId: '1', courseTitle: 'Python', slug: 'python',
+        totalActivities: 2, completedActivities: 1, progressPercent: 50,
+      },
+    }));
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('aria-valuenow="50"');
+    expect(html).toContain('2<!-- --> <!-- -->atividades');
+  });
 });

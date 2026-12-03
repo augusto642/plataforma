@@ -44,14 +44,15 @@ export function CourseFilters({
   }, []);
 
   return (
-    <div className="my-6 space-y-4" id="catalogo">
+    <div className="my-6 space-y-4 rounded-2xl border border-[#22293F] bg-[#0D111C] p-5" id="catalogo">
       <div className="relative">
         <span className="absolute left-3.5 top-3 text-[#64748B] select-none pointer-events-none">
           <MaterialIcon name="search" className="text-[18px]" />
         </span>
         <input
           ref={searchInputRef}
-          type="text"
+          type="search"
+          aria-label="Buscar curso por nome ou tecnologia"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Buscar curso, linguagem ou framework..."
@@ -67,7 +68,7 @@ export function CourseFilters({
       </div>
 
       {chips.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-mono scrollbar-none">
+        <div role="group" aria-label="Filtrar cursos por linguagem" className="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-mono scrollbar-none">
           {chips.map((chip) => {
             const isSelected = selectedChip === chip;
             return (

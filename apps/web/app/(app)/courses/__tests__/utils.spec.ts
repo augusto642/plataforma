@@ -8,6 +8,7 @@ import {
   mapApiCourseDetail,
   mapApiCourses,
   mapApiCoursePath,
+  matchesCatalogSearch,
   moduleStatusLabel,
   pickActiveProgress,
   progressByCourseId,
@@ -27,6 +28,19 @@ const apiCourse = {
   instructor: { id: 'inst-1', name: 'Professora Real', email: 'real@example.com' },
   _count: { enrollments: 17, activities: 9 },
 };
+
+describe('busca do catálogo', () => {
+  const course = {
+    slug: 'fundamentos', title: 'Fundamentos', description: 'Primeiros passos',
+    activityCount: 1, activities: [{ title: 'Introdução', language: 'javascript' }],
+  };
+  it('busca título, descrição e linguagem real sem diferenciar maiúsculas', () => {
+    expect(matchesCatalogSearch(course, ' JAVASCRIPT ')).toBe(true);
+    expect(matchesCatalogSearch(course, 'passos')).toBe(true);
+    expect(matchesCatalogSearch(course, 'fundamentos')).toBe(true);
+    expect(matchesCatalogSearch(course, 'python')).toBe(false);
+  });
+});
 
 describe('mapApiCourse', () => {
   it('mapeia somente os campos reais do DTO da listagem', () => {

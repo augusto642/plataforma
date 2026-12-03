@@ -88,10 +88,29 @@ export function CourseCard({ course, progress }: CourseCardProps) {
           ) : null}
         </div>
 
+        {progress ? (
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs text-[#94A3B8]">
+              <span>Progresso no curso</span>
+              <span>{progress.progressPercent}%</span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={`Progresso em ${course.title}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.min(100, Math.max(0, progress.progressPercent))}
+              className="h-2 overflow-hidden rounded-full bg-[#090C14]"
+            >
+              <div className="h-full rounded-full bg-[#8257E5]" style={{ width: `${Math.min(100, Math.max(0, progress.progressPercent))}%` }} />
+            </div>
+          </div>
+        ) : null}
+
         <div className="flex items-center justify-between pt-2 mt-auto border-t border-[#22293F]">
           <span className="text-[11px] font-mono text-[#94A3B8]">
             {course.activityCount}{' '}
-            {course.activityCount === 1 ? 'módulo prático' : 'módulos práticos'}
+            {course.activityCount === 1 ? 'atividade' : 'atividades'}
           </span>
           <Link
             href={`/courses/${course.slug}`}
