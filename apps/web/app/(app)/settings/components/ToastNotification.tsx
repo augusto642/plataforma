@@ -21,7 +21,7 @@ export const ToastNotification: React.FC<ToastNotificationProps> = ({
       : 'bg-[#04D361] text-black border-[#04D361]/60 shadow-[0_0_20px_rgba(4,211,97,0.4)]';
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 animate-bounce">
+    <div role={type === 'error' ? 'alert' : 'status'} className="fixed bottom-6 right-6 z-50">
       <div
         className={`px-4 py-3 rounded-xl border text-xs font-mono font-bold flex items-center gap-2.5 ${bg}`}
       >

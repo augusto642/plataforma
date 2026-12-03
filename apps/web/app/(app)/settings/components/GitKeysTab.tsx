@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 
 function UnavailableCard({
   icon,
@@ -32,6 +33,11 @@ function UnavailableCard({
 export const GitKeysTab: React.FC = () => {
   return (
     <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-semibold text-white">Repositórios Git</h2>
+        <p className="mt-1 text-sm text-zinc-400">Consulte o repositório associado à atividade na IDE.</p>
+        <Link href="/ide" className="mt-2 inline-flex min-h-11 items-center text-sm text-[#C4B5FD] underline">Abrir IDE</Link>
+      </div>
       <UnavailableCard
         icon="🔑"
         title="Chaves SSH de autenticação Git"

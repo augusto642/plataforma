@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../../../context/AuthContext';
 import {
-  fetchMyPlanInterest,
   planDisplayName,
   planPriceLabel,
   type PlanInterestView,
@@ -15,6 +14,7 @@ import {
   type MySubscription,
 } from '../../../lib/billing';
 import { isFreeAlphaMode } from '../../../lib/runtime-mode';
+import { apiFetch } from '../../../lib/apiClient';
 
 // B37 (Sprint 11) — aba de plano HONESTA.
 // Antes esta tela era um stub fictício: plano "PRO ativo" com renovação
@@ -34,7 +34,6 @@ const EXPLORER_INCLUDES = [
   'Sandbox Linux Piston',
   'Ranking por curso entre alunos matriculados',
   'Tutora de IA socrática no nível Iniciante',
-  'Portfólio público com seus projetos',
 ];
 
 const PRO_INCLUDES = [
@@ -50,6 +49,7 @@ export const BillingTab: React.FC = () => {
   // na landing e concluiu o cadastro/entrou logado. É um registro de
   // interesse, não uma assinatura: nenhum valor é cobrado.
   const [interest, setInterest] = useState<PlanInterestView | null>(null);
+  const [interestState, setInterestState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   // Fase 1 premium — assinatura real (GET /billing/subscription/me).
   const [subscription, setSubscription] = useState<MySubscription | null>(null);
@@ -57,11 +57,25 @@ export const BillingTab: React.FC = () => {
   const [subscriptionLoading, setSubscriptionLoading] = useState(true);
   const [canceling, setCanceling] = useState(false);
   const [cancelMessage, setCancelMessage] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const userId = user?.id;
 
   useEffect(() => {
+    if (isLoading || !userId) return;
     let active = true;
-    fetchMyPlanInterest().then((view) => {
-      if (active) setInterest(view);
+    setSubscriptionLoading(true);
+    setSubscriptionError(null);
+    setInterestState('loading');
+    apiFetch('/plan-interest/me').then(async (response) => {
+      if (!response.ok) throw new Error();
+      const view: PlanInterestView | null = await response.json();
+      if (view && view.plan !== 'pro' && view.plan !== 'staff') throw new Error();
+      if (active) {
+        setInterest(view);
+        setInterestState('ready');
+      }
+    }).catch(() => {
+      if (active) setInterestState('error');
     });
     fetchMySubscription().then((view) => {
       if (active) {
@@ -80,7 +94,7 @@ export const BillingTab: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [retry, isLoading, userId]);
 
   async function handleCancel() {
     setCanceling(true);
@@ -88,8 +102,7 @@ export const BillingTab: React.FC = () => {
     try {
       const result = await cancelMySubscription();
       setCancelMessage(result.message ?? 'Assinatura cancelada.');
-      setSubscription(await fetchMySubscription());
-      setSubscriptionError(null);
+      setRetry(value => value + 1);
     } catch (err) {
       setCancelMessage(err instanceof Error ? err.message : 'Não foi possível cancelar.');
     } finally {
@@ -224,9 +237,10 @@ export const BillingTab: React.FC = () => {
             : 'Ambiente de testes — nenhuma cobrança real é feita. Nenhum dado de cartão é exibido ou armazenado.'}
         </p>
         {subscriptionError ? (
-          <p role="alert" className="text-xs text-rose-300">
-            Não foi possível consultar sua assinatura: {subscriptionError}
-          </p>
+          <div role="alert" className="text-xs text-rose-300">
+            <p>Não foi possível consultar sua assinatura: {subscriptionError}</p>
+            <button type="button" onClick={() => setRetry(value => value + 1)} className="mt-2 underline">Tentar novamente</button>
+          </div>
         ) : subscriptionLoading ? (
           <p className="text-xs text-zinc-400">Consultando assinatura…</p>
         ) : subscription?.subscription ? (
@@ -265,9 +279,6 @@ export const BillingTab: React.FC = () => {
                 Assinatura cancelada: o acesso continua até o fim do período vigente acima.
               </p>
             )}
-            {cancelMessage && (
-              <p role="status" className="text-zinc-300">{cancelMessage}</p>
-            )}
           </div>
         ) : (
           <p className="text-xs text-zinc-400 max-w-2xl">
@@ -275,12 +286,16 @@ export const BillingTab: React.FC = () => {
             não geram cobranças.
           </p>
         )}
+        {cancelMessage && <p role="status" className="mt-2 text-xs text-zinc-300">{cancelMessage}</p>}
       </div>
 
       {/* ========================================================================= */}
       {/* 4. LISTA DE INTERESSADOS (B54 — SPRINT 17): REGISTRO REAL, SEM COBRANÇA   */}
       {/* ========================================================================= */}
-      {interest && (
+      {interestState === 'loading' && <p role="status" className="text-xs text-zinc-400">Consultando lista de interessados…</p>}
+      {interestState === 'error' && <div role="alert" className="text-xs text-rose-300">Não foi possível consultar a lista de interessados. <button type="button" className="underline" onClick={() => setRetry(value => value + 1)}>Tentar novamente</button></div>}
+      {interestState === 'ready' && !interest && <p className="text-xs text-zinc-400">Nenhum registro na lista de interessados.</p>}
+      {interestState === 'ready' && interest && (
         <div className="bg-[#0C0F17] border border-[#1C2338] rounded-2xl p-6 shadow-sm">
           <h3 className="text-base font-bold text-white font-heading mb-1">
             Lista de interessados — plano {planDisplayName(interest.plan)}

@@ -60,12 +60,13 @@ function ReadOnlyField({ label, value }: { label: string; value: string }) {
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({ onNotify }) => {
   const { user, isLoading, refreshSession } = useAuth();
-  const [talentVisible, setTalentVisible] = useState<boolean>(false);
+  const [visibility, setVisibility] = useState<{ userId: string; value: boolean | undefined } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const talentVisible = visibility && visibility.userId === user?.id ? visibility.value : user?.talentVisible;
 
   // Espelha o valor real da conta; só muda localmente após a API confirmar.
   useEffect(() => {
-    if (user) setTalentVisible(user.talentVisible ?? false);
+    if (user) setVisibility({ userId: user.id, value: user.talentVisible });
   }, [user]);
 
   if (isLoading) {
@@ -85,6 +86,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ onNotify }) => {
           Não foi possível identificar a sua conta nesta sessão. Entre na sua conta para ver os
           dados reais do seu perfil.
         </p>
+        <button type="button" onClick={() => void refreshSession()} className="mt-3 text-sm text-[#C4B5FD] underline">Tentar novamente</button>
       </div>
     );
   }
@@ -98,19 +100,15 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ onNotify }) => {
         body: JSON.stringify({ talentVisible: next }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => null);
-        onNotify(
-          err?.message || 'Não foi possível atualizar a visibilidade. Tente novamente.',
-          'error',
-        );
+        onNotify('Não foi possível atualizar a visibilidade. Tente novamente.', 'error');
         return;
       }
-      setTalentVisible(next);
+      setVisibility({ userId: user.id, value: next });
       await refreshSession();
       onNotify(
         next
-          ? 'Visibilidade no Portal de Talentos ativada.'
-          : 'Visibilidade no Portal de Talentos desativada.',
+          ? 'Autorização para o Portal de Talentos ativada.'
+          : 'Autorização para o Portal de Talentos desativada.',
       );
     } catch {
       onNotify('Erro de conexão ao atualizar a visibilidade.', 'error');
@@ -146,7 +144,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ onNotify }) => {
               </span>
               {user.plan && (
                 <span className="bg-zinc-500/15 text-zinc-300 border border-zinc-500/30 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full uppercase">
-                  Plano {user.plan === 'pro' ? 'Pro' : 'Explorer (grátis)'}
+                  Plano {user.plan === 'pro' ? 'Pro' : user.plan === 'career' ? 'Carreira' : 'Explorer (grátis)'}
                 </span>
               )}
             </div>
@@ -176,14 +174,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ onNotify }) => {
           />
           <ReadOnlyField
             label="Progresso"
-            value={`${(user.xp ?? 0).toLocaleString('pt-BR')} XP · Nível ${user.level ?? 1} · Sequência de ${user.streakDays ?? 0} dia(s)`}
+            value={user.xp != null && user.level != null && user.streakDays != null ? `${user.xp.toLocaleString('pt-BR')} XP · Nível ${user.level} · Sequência de ${user.streakDays} dia(s)` : 'Indisponível'}
           />
         </div>
 
         <div className="bg-[#121624] border border-[#1C2338] rounded-xl p-4 text-xs text-zinc-300">
-          <span className="font-bold text-white">Customização de Foto, Bio e Capa:</span>{' '}
-          Você pode personalizar sua foto de perfil, links sociais e capa de fundo acessando a aba{' '}
-          <strong className="text-[#A379FF]">Perfil &amp; Portfólio</strong> no menu superior.
+          Os dados acima são somente para consulta nesta tela.
         </div>
       </div>
 
@@ -202,18 +198,18 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ onNotify }) => {
           Visibilidade no Portal de Talentos
         </h3>
         <p className="text-xs text-zinc-400 leading-relaxed max-w-2xl">
-          Controla se empresas parceiras e recrutadores tech podem encontrar o seu perfil de código no Portal de Talentos.
+          Autoriza a exibição no Portal de Talentos. O perfil também precisa estar visível nas configurações do Talent Match.
         </p>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#121624] border border-[#1C2338] rounded-xl p-4">
+        {talentVisible === undefined ? <p className="text-sm text-zinc-400">Não foi possível consultar a visibilidade. <button type="button" onClick={() => void refreshSession()} className="text-[#C4B5FD] underline">Tentar novamente</button></p> : <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#121624] border border-[#1C2338] rounded-xl p-4">
           <div>
             <p className="text-xs font-bold text-white">
-              {talentVisible ? 'Visível para empresas' : 'Oculto para empresas'}
+              {talentVisible ? 'Autorização ativada' : 'Oculto para empresas'}
             </p>
             <p className="text-[11px] text-zinc-400 mt-0.5">
               {talentVisible
-                ? 'Seu perfil e repositórios podem aparecer nas buscas de vagas técnicas.'
-                : 'Seu perfil permanece privado e oculto das buscas de recrutadores.'}
+                ? 'A visibilidade efetiva depende também do perfil no Talent Match.'
+                : 'Seu perfil não aparece nas buscas de empresas.'}
             </p>
           </div>
 
@@ -234,7 +230,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ onNotify }) => {
               }`}
             />
           </button>
-        </div>
+        </div>}
 
         {isSaving && <p className="text-[11px] font-mono text-zinc-500">Salvando preferências…</p>}
       </div>
