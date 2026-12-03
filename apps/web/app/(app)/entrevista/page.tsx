@@ -110,11 +110,6 @@ export default function EntrevistaPage() {
             </div>
           ) : loading ? (
             <p role="status" className="text-sm text-[#94A3B8]">Carregando entrevistas...</p>
-          ) : historyError ? (
-            <div role="alert" className="p-6 rounded-2xl bg-[#111420] border border-[#1C2133]">
-              <p className="text-sm">Não foi possível carregar suas entrevistas: {historyError}</p>
-              <button type="button" onClick={() => setReload((value) => value + 1)} className="mt-4 text-[#C4B5FD] underline">Tentar novamente</button>
-            </div>
           ) : (
           <>
           {/* Sessão Ativa em Destaque (se houver) */}
@@ -311,11 +306,17 @@ export default function EntrevistaPage() {
                 <MaterialIcon name="history" className="text-lg text-[#8257E5]" />
                 <span>Histórico de Simulações</span>
               </h2>
-              <span className="text-xs font-mono text-[#64748B]">
+              {!historyError && <span className="text-xs font-mono text-[#64748B]">
                 {sessions.length} {sessions.length === 1 ? 'sessão realizada' : 'sessões realizadas'}
-              </span>
+              </span>}
             </div>
-            {loading ? (
+            {historyError ? (
+              <div role="alert" className="p-6 rounded-2xl bg-[#111420] border border-[#1C2133]">
+                <p className="text-sm">Não foi possível carregar suas entrevistas: {historyError}</p>
+                <p className="text-sm text-[#94A3B8] mt-2">Você pode tentar iniciar uma sessão. Se já houver uma sessão ativa, será necessário retomá-la.</p>
+                <button type="button" onClick={() => setReload((value) => value + 1)} className="mt-4 text-[#C4B5FD] underline">Tentar novamente</button>
+              </div>
+            ) : loading ? (
               <div className="p-8 rounded-2xl bg-[#111420] border border-[#1C2133] text-center font-mono text-xs text-[#94A3B8]">
                 Carregando histórico de sessões...
               </div>

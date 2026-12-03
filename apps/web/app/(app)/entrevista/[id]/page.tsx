@@ -14,6 +14,7 @@ import {
   type InterviewSession,
 } from '../../../lib/interview';
 import { InterviewVoiceControls } from '../InterviewVoiceControls';
+import { DebouncePractice } from '../DebouncePractice';
 import { criterionLabel, INTERVIEW_TURN_CAP, orderedEvaluationEntries } from '../session-view';
 
 export default function EntrevistaSessaoPage() {
@@ -143,6 +144,7 @@ export default function EntrevistaSessaoPage() {
             </div>
           )}
         </section>
+        <DebouncePractice />
         {report && (
           <section aria-labelledby="report-title" className="rounded-2xl border border-[#22293F] bg-[#111420] p-6 space-y-4">
             <h2 id="report-title" className="text-xl font-bold">Relatório</h2>
