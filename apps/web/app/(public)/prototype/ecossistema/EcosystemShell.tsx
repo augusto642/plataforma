@@ -288,17 +288,7 @@ export function EcosystemShell({ initialScreen }: { initialScreen: ScreenId }) {
         </div>
       </aside>
 
-      <div
-        className={`${styles.workspace} ${
-          activeScreen === 'entrevista'
-            ? styles.workspaceInterview
-            : activeScreen === 'leaderboard'
-              ? styles.workspaceLeaderboard
-              : activeScreen === 'certificacoes'
-                ? styles.workspaceCertificates
-                : ''
-        }`}
-      >
+      <div className={styles.workspace}>
         <header className={styles.topbar}>
           <div className={styles.topbarLeft}>
             <button

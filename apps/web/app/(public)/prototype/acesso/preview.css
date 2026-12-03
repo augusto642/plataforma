@@ -17,12 +17,30 @@
   --access-violet: #ccb8ff;
   --access-muted: #bcbcc9;
   --access-line: #ffffff26;
+  position: relative;
   min-height: 100svh;
   color-scheme: dark;
-  background: radial-gradient(ellipse at 14% 35%, #996dff19, transparent 46%),
-    radial-gradient(ellipse at 89% 68%, #04d36110, transparent 42%), #0d0e12;
+  background-color: var(--nexus-proto-bg, #070a12);
+  background-image: var(--nexus-proto-bg-gradient);
   color: #f4f4f5;
   font: 16px/1.55 "Nexus Access Sans", system-ui, sans-serif;
+}
+
+.access-preview::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: var(--nexus-proto-grid);
+  background-size: var(--nexus-proto-grid-size, 28px 28px);
+  mask-image: radial-gradient(ellipse 88% 82% at 50% 42%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 42%, #000 30%, transparent 100%);
+}
+
+.access-preview > * {
+  position: relative;
+  z-index: 1;
 }
 
 .access-preview :focus-visible {

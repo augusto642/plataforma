@@ -18,26 +18,8 @@
   flex-direction: column;
   min-height: 100dvh;
   overflow-x: hidden;
-  background-color: var(--proto-bg);
-  background-image:
-    radial-gradient(
-      ellipse 56% 52% at 72% 44%,
-      color-mix(in srgb, var(--page-accent, #04d361) 15%, transparent) 0%,
-      color-mix(in srgb, var(--page-accent, #04d361) 5%, transparent) 40%,
-      transparent 74%
-    ),
-    radial-gradient(
-      ellipse 68% 54% at 14% 10%,
-      rgba(38, 70, 145, 0.36) 0%,
-      rgba(22, 42, 92, 0.14) 44%,
-      transparent 72%
-    ),
-    radial-gradient(
-      ellipse 88% 48% at 52% 100%,
-      rgba(20, 38, 82, 0.48) 0%,
-      rgba(12, 22, 48, 0.18) 48%,
-      transparent 76%
-    );
+  background-color: var(--nexus-proto-bg, var(--proto-bg));
+  background-image: var(--nexus-proto-bg-gradient);
   color: var(--proto-ink);
   font-family: var(--font-inter, "Inter"), system-ui, -apple-system, sans-serif;
 }
@@ -48,12 +30,10 @@
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse 84% 76% at 50% 40%, #000 18%, transparent 80%);
-  -webkit-mask-image: radial-gradient(ellipse 84% 76% at 50% 40%, #000 18%, transparent 80%);
+  background-image: var(--nexus-proto-grid);
+  background-size: var(--nexus-proto-grid-size, 28px 28px);
+  mask-image: radial-gradient(ellipse 88% 82% at 50% 42%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 42%, #000 30%, transparent 100%);
 }
 
 .topbar {

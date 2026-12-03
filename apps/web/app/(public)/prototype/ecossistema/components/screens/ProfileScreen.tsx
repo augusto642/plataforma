@@ -41,12 +41,13 @@ const TABS: ReadonlyArray<{ id: ProfileSubTab; label: string }> = [
 
 export function ProfileScreen({
   sharedState,
+  onUpdateSharedState,
   reducedMotion = false,
   onNavigate,
   onAnnounce,
 }: ScreenComponentProps) {
   const [subTab, setSubTab] = useState<ProfileSubTab>('overview');
-  const [publicProfile, setPublicProfile] = useState(false);
+  const publicProfile = sharedState.publicProfile;
   const [copiedField, setCopiedField] = useState<'handle' | 'url' | null>(null);
   const [avatarError, setAvatarError] = useState(false);
   const [hoveredCell, setHoveredCell] = useState<{ label: string; count: number } | null>(null);
@@ -236,7 +237,7 @@ export function ProfileScreen({
               aria-pressed={publicProfile}
               onClick={() => {
                 const next = !publicProfile;
-                setPublicProfile(next);
+                onUpdateSharedState({ publicProfile: next });
                 onAnnounce(next ? 'Link público ilustrativo habilitado.' : 'Perfil definido como privado.');
               }}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#2A334D] bg-[#161B2E] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-[#8257E5] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8257E5] cursor-pointer"

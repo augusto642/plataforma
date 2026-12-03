@@ -1,0 +1,13 @@
+/* Fundo atmosférico padronizado para todas as páginas de /prototype/* */
+:root {
+  --nexus-proto-bg: #070a12;
+  --nexus-proto-bg-gradient:
+    radial-gradient(ellipse 75% 50% at 22% 0%, rgba(130, 87, 229, 0.2), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 88% 12%, rgba(56, 189, 248, 0.12), transparent 62%),
+    radial-gradient(ellipse 55% 45% at 85% 95%, rgba(4, 211, 97, 0.09), transparent 62%),
+    linear-gradient(180deg, #0b0e1a 0%, #070a12 100%);
+  --nexus-proto-grid:
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  --nexus-proto-grid-size: 28px 28px;
+}

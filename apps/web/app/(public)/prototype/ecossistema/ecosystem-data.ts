@@ -102,10 +102,10 @@ export const ECOSYSTEM_SCREENS: ScreenMeta[] = [
   {
     id: 'leaderboard',
     label: 'Ranking e Ligas',
-    title: 'Liga Prata · #3',
+    title: 'Ranking e Faixas de XP',
     productionRoute: '/leaderboard',
     group: 'carreira',
-    kicker: 'Competição saudável · Histórico de XP',
+    kicker: 'Competição saudável · XP acumulado por curso',
     icon: 'trophy',
   },
   {
@@ -183,6 +183,8 @@ export const TRACKS_DATA: TrackItem[] = [
   },
 ];
 
+export type PlanTier = 'explorer' | 'pro' | 'career';
+
 export interface EcosystemSharedState {
   selectedTrackId: string;
   selectedCourseTitle: string;
@@ -195,6 +197,9 @@ export interface EcosystemSharedState {
   editorFontSize: number;
   defaultHintLevel: 1 | 2 | 3;
   dailyReviewGoal: number;
+  publicProfile: boolean;
+  talentVisible: boolean;
+  planTier: PlanTier;
 }
 
 export const INITIAL_SHARED_STATE: EcosystemSharedState = {
@@ -209,7 +214,84 @@ export const INITIAL_SHARED_STATE: EcosystemSharedState = {
   editorFontSize: 14,
   defaultHintLevel: 1,
   dailyReviewGoal: 3,
+  publicProfile: false,
+  talentVisible: false,
+  planTier: 'explorer',
 };
+
+export interface LgpdExportPreviewPayload {
+  exportVersion: string;
+  prototypeNotice: string;
+  account: {
+    displayName: string;
+    handle: string;
+    emailRedacted: string;
+    plan: PlanTier;
+    portfolioVisibility: 'private' | 'public';
+    talentPortalVisible: boolean;
+  };
+  preferences: {
+    defaultHintLevel: 1 | 2 | 3;
+    dailyReviewGoal: number;
+    editorFontSize: number;
+    reducedMotion: boolean;
+  };
+  progress: {
+    selectedTrackId: string;
+    xpEarned: number;
+    ideSolved: boolean;
+    towerCleared: boolean;
+    diagnosticCompleted: boolean;
+  };
+  submissions: Array<{
+    exerciseId: string;
+    title: string;
+    codeSnapshot: string;
+    status: 'passed' | 'in_progress';
+  }>;
+  excludedSensitiveFields: readonly string[];
+}
+
+export function buildLgpdExportPreview(
+  sharedState: EcosystemSharedState,
+  reducedMotion: boolean
+): LgpdExportPreviewPayload {
+  const exercise = getIdeExercise(sharedState.activeExerciseId);
+  return {
+    exportVersion: '1.0',
+    prototypeNotice: 'Previa local ilustrativa sem dados reais de conta.',
+    account: {
+      displayName: 'Alexandre',
+      handle: '@alexandre',
+      emailRedacted: 'al***@exemplo.dev',
+      plan: sharedState.planTier,
+      portfolioVisibility: sharedState.publicProfile ? 'public' : 'private',
+      talentPortalVisible: sharedState.talentVisible,
+    },
+    preferences: {
+      defaultHintLevel: sharedState.defaultHintLevel,
+      dailyReviewGoal: sharedState.dailyReviewGoal,
+      editorFontSize: sharedState.editorFontSize,
+      reducedMotion,
+    },
+    progress: {
+      selectedTrackId: sharedState.selectedTrackId,
+      xpEarned: sharedState.xpEarned,
+      ideSolved: sharedState.ideSolved,
+      towerCleared: sharedState.towerCleared,
+      diagnosticCompleted: sharedState.diagnosticCompleted,
+    },
+    submissions: [
+      {
+        exerciseId: exercise.id,
+        title: exercise.title,
+        codeSnapshot: exercise.starterCode,
+        status: sharedState.ideSolved ? 'passed' : 'in_progress',
+      },
+    ],
+    excludedSensitiveFields: ['session_cookies', 'refresh_tokens', 'password_hash'],
+  };
+}
 
 export interface IdeExercisePreset {
   id: string;

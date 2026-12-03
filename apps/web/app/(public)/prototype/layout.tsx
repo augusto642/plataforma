@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import './prototype-theme.css';
 
 // B38a (Sprint 11) — /prototype é um protótipo visual de design (composição
 // estática, sem chamadas à API do produto), não uma superfície do produto:
