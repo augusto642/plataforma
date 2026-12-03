@@ -1,18 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/apiClient';
+import { makeDomainScores, type Tallies } from './scores';
 
-/**
- * Fase 5 premium (desenho §6.3) — preparação para certificações.
- * Simulados no FORMATO das provas, com questões PRÓPRIAS — nunca
- * reprodução de provas reais (direito autoral das certificadoras).
- * O relatório de prontidão segue o formato do relatório de entrevista:
- * score por domínio, domínio mais fraco e faixa (não pronto / quase lá
- * / pronto). Não promete aprovação nem reconhecimento oficial.
- * Listar exames é catálogo; registrar tentativa e ver prontidão é
- * Pro/Carreira (a API devolve 403 para o grátis).
- */
 type CertExam = { id: string; provider: string; name: string; domains: string[] };
 type Attempt = {
   id: string;
@@ -20,190 +11,272 @@ type Attempt = {
   readiness: number;
   createdAt: string;
 };
+type Readiness = {
+  readiness: number;
+  readinessBand: 'ready' | 'almost-ready' | 'not-ready';
+  weakestDomain: string | null;
+  scores: Record<string, { correct: number; total: number; score: number }>;
+};
+type LoadState = 'loading' | 'ready' | 'error' | 'forbidden';
+
+const panel = 'rounded-2xl border border-[#22293F] bg-[#0D111C]';
+const secondary = 'rounded-xl border border-[#8257E5]/50 px-4 py-2 text-sm font-semibold text-[#E2D9FF] hover:bg-[#8257E5]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C4B5FD]';
 
 export default function CertificacoesPage() {
   const [exams, setExams] = useState<CertExam[]>([]);
   const [selected, setSelected] = useState<CertExam | null>(null);
-  const [tallies, setTallies] = useState<Record<string, { correct: string; total: string }>>({});
+  const [tallies, setTallies] = useState<Tallies>({});
   const [attempts, setAttempts] = useState<Attempt[]>([]);
-  const [result, setResult] = useState<any>(null);
+  const [examState, setExamState] = useState<LoadState>('loading');
+  const [historyState, setHistoryState] = useState<LoadState>('loading');
+  const [result, setResult] = useState<Readiness | null>(null);
+  const [resultId, setResultId] = useState<string | null>(null);
+  const [resultError, setResultError] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [loadingResult, setLoadingResult] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await apiFetch('/certprep/exams');
-        if (!res.ok) throw new Error(`Falha ao listar exames (${res.status}).`);
-        const data = await res.json();
-        setExams(data);
-        if (data.length) {
-          setSelected(data[0]);
-          setTallies(
-            Object.fromEntries(data[0].domains.map((d: string) => [d, { correct: '', total: '' }])),
-          );
-        }
-        const mine = await apiFetch('/certprep/attempts/me');
-        if (mine.ok) setAttempts(await mine.json());
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Não foi possível carregar os exames.');
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const select = useCallback((exam: CertExam) => {
+    setSelected(exam);
+    setTallies(Object.fromEntries(exam.domains.map((domain) => [domain, { correct: '', total: '' }])));
+    setResult(null);
+    setResultId(null);
+    setResultError(false);
+    setError(null);
   }, []);
 
-  function select(exam: CertExam) {
-    setSelected(exam);
-    setTallies(
-      Object.fromEntries(exam.domains.map((d) => [d, { correct: '', total: '' }])),
-    );
-    setResult(null);
-  }
+  const loadExams = useCallback(async () => {
+    setExamState('loading');
+    try {
+      const res = await apiFetch('/certprep/exams');
+      if (!res.ok) throw new Error();
+      const data: CertExam[] = await res.json();
+      setExams(data);
+      if (data.length) select(data[0]);
+      else setSelected(null);
+      setExamState('ready');
+    } catch {
+      setExamState('error');
+    }
+  }, [select]);
 
-  async function submit() {
-    if (!selected) return;
-    setError(null);
-    const domainScores: Record<string, { correct: number; total: number }> = {};
-    for (const [domain, tally] of Object.entries(tallies)) {
-      const correct = Number(tally.correct);
-      const total = Number(tally.total);
-      if (!Number.isInteger(correct) || !Number.isInteger(total) || total <= 0) {
-        setError(`Domínio "${domain}": informe acertos e total (total > 0).`);
+  const loadHistory = useCallback(async () => {
+    setHistoryState('loading');
+    try {
+      const res = await apiFetch('/certprep/attempts/me');
+      if (res.status === 403) {
+        setHistoryState('forbidden');
         return;
       }
-      domainScores[domain] = { correct, total };
+      if (!res.ok) throw new Error();
+      setAttempts(await res.json());
+      setHistoryState('ready');
+    } catch {
+      setHistoryState('error');
     }
-    const res = await apiFetch(`/certprep/exams/${selected.id}/attempts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domainScores }),
-    });
-    if (res.status === 403) {
-      setError('Simulados e relatório de prontidão são Pro/Carreira.');
+  }, []);
+
+  useEffect(() => {
+    void loadExams();
+    void loadHistory();
+  }, [loadExams, loadHistory]);
+
+  async function loadResult(id: string) {
+    setLoadingResult(true);
+    setResultError(false);
+    try {
+      const response = await apiFetch(`/certprep/attempts/${id}/readiness`);
+      if (!response.ok) throw new Error();
+      setResult(await response.json());
+    } catch {
+      setResultError(true);
+    } finally {
+      setLoadingResult(false);
+    }
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || submitting || loadingResult) return;
+    setError(null);
+    const parsed = makeDomainScores(selected.domains, tallies);
+    if ('error' in parsed) {
+      setError(parsed.error);
       return;
     }
-    if (!res.ok) {
-      setError(`Falha ao registrar a tentativa (${res.status}).`);
-      return;
+    setSubmitting(true);
+    setResult(null);
+    setResultId(null);
+    setResultError(false);
+    try {
+      const res = await apiFetch(`/certprep/exams/${selected.id}/attempts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domainScores: parsed.scores }),
+      });
+      if (res.status === 403) {
+        setError('O registro de tentativas e o relatório de prontidão estão disponíveis nos planos Pro e Carreira.');
+        return;
+      }
+      if (!res.ok) {
+        setError(`Não foi possível registrar a tentativa (${res.status}). Tente novamente.`);
+        return;
+      }
+      const attempt: { id: string } = await res.json();
+      setResultId(attempt.id);
+      await Promise.all([loadResult(attempt.id), loadHistory()]);
+    } catch {
+      setError('Não foi possível confirmar o registro. Confira suas tentativas antes de enviar novamente.');
+      void loadHistory();
+    } finally {
+      setSubmitting(false);
     }
-    const attempt = await res.json();
-    const readiness = await apiFetch(`/certprep/attempts/${attempt.id}/readiness`);
-    if (readiness.ok) setResult(await readiness.json());
-    const mine = await apiFetch('/certprep/attempts/me');
-    if (mine.ok) setAttempts(await mine.json());
   }
 
   return (
-    <div className="min-h-screen bg-[#070A12] text-[#F4F4F5] font-sans">
-      <main className="max-w-3xl mx-auto p-6 md:p-10 space-y-6">
-        <div className="space-y-1">
-          <span className="font-mono text-[11px] uppercase tracking-wider text-[#C4B5FD]">
-            Credenciais &amp; Simulados
-          </span>
-          <h1 className="text-2xl font-semibold text-[#F4F4F5] font-brand">Preparação para certificações</h1>
-          <p className="text-sm text-[#94A3B8]">
-            Simulados no formato das provas (AWS, Azure, Google Cloud), com questões próprias.
-            Trilhas de IA aplicada e de inglês técnico vivem no catálogo de cursos, sobre os
-            mesmos motores (KMS, tutora e Piston) — sem prometer fluência nem emprego.
+    <div className="min-h-screen bg-[#070A12] font-sans text-[#F4F4F5]">
+      <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 md:p-10">
+        <header className="space-y-2">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#C4B5FD]">Carreira · Preparação</span>
+          <h1 className="font-brand text-2xl font-semibold sm:text-3xl">Preparação para certificações</h1>
+          <p className="max-w-3xl text-sm leading-6 text-[#CBD5E1]">
+            Escolha um exame e registre seus acertos por domínio para consultar uma estimativa de prontidão.
+            Esta página não aplica o simulado. A estimativa não garante aprovação nem reconhecimento pela certificadora.
           </p>
-        </div>
-        {loading && <p className="text-sm text-[#94A3B8]">Carregando exames…</p>}
-        {error && <p role="alert" className="rounded-xl border border-[#F75A68]/35 bg-[#F75A68]/10 px-4 py-3 text-sm text-[#F75A68]">{error}</p>}
-        {exams.length > 0 && (
-          <>
-            <label className="block text-sm text-[#CBD5E1]">
-              Exame (formato)
-              <select
-                value={selected?.id ?? ''}
-                onChange={(e) => {
-                  const exam = exams.find((x) => x.id === e.target.value);
-                  if (exam) select(exam);
-                }}
-                className="mt-1.5 w-full rounded-xl border border-[#22293F] bg-[#0D111C] px-3 py-2.5 text-sm text-[#F4F4F5] focus:border-[#8257E5] outline-none"
-              >
-                {exams.map((exam) => (
-                  <option key={exam.id} value={exam.id}>
-                    {exam.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {selected && (
-              <section className="rounded-2xl border border-[#22293F] bg-[#0D111C] p-6 space-y-4">
-                <h2 className="font-semibold text-[#F4F4F5]">Registre o resultado do simulado, por domínio</h2>
-                {selected.domains.map((domain) => (
-                  <div key={domain} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="flex-1 min-w-40 text-[#CBD5E1]">{domain}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      placeholder="acertos"
-                      value={tallies[domain]?.correct ?? ''}
-                      onChange={(e) =>
-                        setTallies((t) => ({ ...t, [domain]: { ...t[domain], correct: e.target.value } }))
-                      }
-                      className="w-24 rounded-lg border border-[#22293F] bg-[#090C14] px-2.5 py-1.5 text-[#F4F4F5] font-mono"
-                    />
-                    <span className="text-[#94A3B8]">de</span>
-                    <input
-                      type="number"
-                      min={1}
-                      placeholder="total"
-                      value={tallies[domain]?.total ?? ''}
-                      onChange={(e) =>
-                        setTallies((t) => ({ ...t, [domain]: { ...t[domain], total: e.target.value } }))
-                      }
-                      className="w-24 rounded-lg border border-[#22293F] bg-[#090C14] px-2.5 py-1.5 text-[#F4F4F5] font-mono"
-                    />
+        </header>
+
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6">
+            <section className={`${panel} overflow-hidden`} aria-labelledby="exam-heading">
+              <div className="border-b border-[#22293F] bg-gradient-to-br from-[#161B2E] to-[#0D111C] p-5 sm:p-6">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[#00E5FF]">Exames · Catálogo</span>
+                <h2 id="exam-heading" className="mt-2 text-lg font-semibold">Escolha um exame</h2>
+                <p className="mt-1 text-sm text-[#CBD5E1]">Consulte os domínios e informe os resultados que você já obteve.</p>
+              </div>
+              <div className="p-5 sm:p-6">
+                {examState === 'loading' && <p role="status" className="text-sm text-[#CBD5E1]">Carregando exames…</p>}
+                {examState === 'error' && (
+                  <div className="space-y-3">
+                    <p role="alert" className="text-sm text-[#FCA5A5]">Não foi possível carregar os exames.</p>
+                    <button type="button" className={secondary} onClick={() => void loadExams()}>Tentar novamente</button>
                   </div>
-                ))}
-                <button
-                  type="button"
-                  className="px-4 py-2 rounded-xl bg-[#8257E5] hover:brightness-110 text-white text-sm font-semibold transition-all cursor-pointer"
-                  onClick={submit}
-                >
-                  Ver prontidão
-                </button>
-              </section>
-            )}
-            {result && (
-              <section role="status" className="rounded-2xl border border-[#22293F] bg-[#0D111C] p-5 space-y-2">
-                <p className="font-semibold text-[#F4F4F5]">
-                  Prontidão: {Math.round(result.readiness * 100)}% —{' '}
-                  {result.readinessBand === 'ready'
-                    ? 'pronto'
-                    : result.readinessBand === 'almost-ready'
-                      ? 'quase lá'
-                      : 'não pronto'}
-                </p>
-                {result.weakestDomain && (
-                  <p className="text-sm text-[#94A3B8]">Domínio mais fraco: {result.weakestDomain}</p>
                 )}
-                <ul className="text-sm text-[#CBD5E1] space-y-1">
-                  {Object.entries(result.scores).map(([domain, score]: [string, any]) => (
-                    <li key={domain}>
-                      {domain}: {score.correct}/{score.total} ({Math.round(score.score * 100)}%)
-                    </li>
-                  ))}
-                </ul>
+                {examState === 'ready' && exams.length === 0 && (
+                  <p className="text-sm text-[#CBD5E1]">Não há exames disponíveis no catálogo no momento.</p>
+                )}
+                {examState === 'ready' && exams.length > 0 && (
+                  <label className="block text-sm font-medium text-[#E2E8F0]">
+                    Exame
+                    <select
+                      value={selected?.id ?? ''}
+                      disabled={submitting || loadingResult}
+                      onChange={(event) => {
+                        const exam = exams.find((item) => item.id === event.target.value);
+                        if (exam) select(exam);
+                      }}
+                      className="mt-2 w-full rounded-xl border border-[#22293F] bg-[#070A12] px-3 py-3 text-sm text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C4B5FD] disabled:opacity-60"
+                    >
+                      {exams.map((exam) => <option key={exam.id} value={exam.id}>{exam.provider} · {exam.name}</option>)}
+                    </select>
+                  </label>
+                )}
+              </div>
+            </section>
+
+            {examState === 'ready' && selected && (
+              <section className={`${panel} p-5 sm:p-6`} aria-labelledby="scores-heading">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[#C4B5FD]">Resultado por domínio</span>
+                <h2 id="scores-heading" className="mt-2 text-lg font-semibold">Registre sua tentativa</h2>
+                <p className="mt-1 text-sm leading-6 text-[#CBD5E1]">
+                  Informe os acertos e o total de questões em cada domínio. O registro e o relatório exigem Pro ou Carreira.
+                </p>
+                {selected.domains.length === 0 ? (
+                  <p className="mt-4 text-sm text-[#CBD5E1]">Este exame ainda não tem domínios disponíveis para registro.</p>
+                ) : (
+                  <form onSubmit={submit} className="mt-5 space-y-4" noValidate>
+                    {selected.domains.map((domain) => (
+                      <fieldset key={domain} className="min-w-0 rounded-xl border border-[#22293F] bg-[#070A12] p-4">
+                        <legend className="px-1 text-sm font-semibold text-[#E2E8F0]">{domain}</legend>
+                        <div className="grid grid-cols-2 gap-3">
+                          {(['correct', 'total'] as const).map((field) => (
+                            <label key={field} className="min-w-0 text-xs text-[#CBD5E1]">
+                              {field === 'correct' ? 'Acertos' : 'Total de questões'}
+                              <input
+                                type="number" inputMode="numeric" min={field === 'correct' ? 0 : 1} step={1}
+                                value={tallies[domain]?.[field] ?? ''}
+                                onChange={(event) => setTallies((current) => ({
+                                  ...current, [domain]: { ...current[domain], [field]: event.target.value },
+                                }))}
+                                disabled={submitting || loadingResult}
+                                className="mt-1.5 w-full rounded-lg border border-[#22293F] bg-[#0D111C] px-3 py-2.5 font-mono text-sm text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C4B5FD]"
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ))}
+                    {error && <p role="alert" className="rounded-xl border border-[#F75A68]/35 bg-[#F75A68]/10 p-3 text-sm text-[#FCA5A5]">{error}</p>}
+                    <button type="submit" disabled={submitting || loadingResult} className="w-full rounded-xl bg-[#8257E5] px-4 py-3 text-sm font-semibold text-white hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C4B5FD] disabled:opacity-60 sm:w-auto">
+                      {submitting ? 'Registrando…' : 'Ver prontidão'}
+                    </button>
+                  </form>
+                )}
               </section>
             )}
-            {attempts.length > 0 && (
-              <section className="rounded-2xl border border-[#22293F] bg-[#0D111C] p-5">
-                <h2 className="font-semibold mb-2 text-[#F4F4F5]">Minhas tentativas</h2>
-                <ul className="space-y-1.5 text-sm text-[#94A3B8]">
-                  {attempts.map((a) => (
-                    <li key={a.id}>
-                      {a.exam?.name ?? 'Exame'} — {Math.round(a.readiness * 100)}% ·{' '}
-                      {new Date(a.createdAt).toLocaleDateString('pt-BR')}
-                    </li>
-                  ))}
-                </ul>
+
+            {(loadingResult || resultError || result) && (
+              <section className={`${panel} p-5 sm:p-6`} aria-labelledby="result-heading" aria-live="polite">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[#04D361]">Relatório</span>
+                <h2 id="result-heading" className="mt-2 text-lg font-semibold">Estimativa de prontidão</h2>
+                {loadingResult && <p className="mt-3 text-sm text-[#CBD5E1]">Carregando relatório…</p>}
+                {resultError && (
+                  <div className="mt-3 space-y-3">
+                    <p className="text-sm text-[#FCA5A5]">Tentativa registrada, mas não foi possível carregar o relatório.</p>
+                    <button type="button" className={secondary} onClick={() => resultId && void loadResult(resultId)}>Tentar carregar relatório</button>
+                  </div>
+                )}
+                {result && (
+                  <div className="mt-4 space-y-3">
+                    <p className="text-xl font-semibold">{Math.round(result.readiness * 100)}% · {result.readinessBand === 'ready' ? 'pronto' : result.readinessBand === 'almost-ready' ? 'quase lá' : 'não pronto'}</p>
+                    <p className="text-sm text-[#CBD5E1]">Estimativa da última tentativa registrada, não uma garantia de aprovação.</p>
+                    {result.weakestDomain && <p className="text-sm text-[#CBD5E1]">Domínio com menor resultado: <strong className="text-white">{result.weakestDomain}</strong></p>}
+                    <ul className="space-y-2 text-sm text-[#CBD5E1]">
+                      {Object.entries(result.scores).map(([domain, score]) => (
+                        <li key={domain} className="rounded-lg border border-[#22293F] bg-[#070A12] p-3">{domain}: {score.correct}/{score.total} ({Math.round(score.score * 100)}%)</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </section>
             )}
-          </>
-        )}
+          </div>
+
+          <section className={`${panel} p-5 sm:p-6`} aria-labelledby="history-heading">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-[#C4B5FD]">Histórico</span>
+            <h2 id="history-heading" className="mt-2 text-lg font-semibold">Minhas tentativas</h2>
+            <p className="mt-1 text-sm text-[#CBD5E1]">Resultados registrados para seus exames.</p>
+            {historyState === 'loading' && <p role="status" className="mt-4 text-sm text-[#CBD5E1]">Carregando tentativas…</p>}
+            {historyState === 'forbidden' && <p className="mt-4 text-sm text-[#CBD5E1]">O histórico de tentativas está disponível nos planos Pro e Carreira.</p>}
+            {historyState === 'error' && (
+              <div className="mt-4 space-y-3">
+                <p role="alert" className="text-sm text-[#FCA5A5]">Não foi possível carregar suas tentativas.</p>
+                <button type="button" className={secondary} onClick={() => void loadHistory()}>Tentar novamente</button>
+              </div>
+            )}
+            {historyState === 'ready' && attempts.length === 0 && <p className="mt-4 text-sm text-[#CBD5E1]">Você ainda não registrou tentativas.</p>}
+            {historyState === 'ready' && attempts.length > 0 && (
+              <ul className="mt-4 space-y-3">
+                {attempts.map((attempt) => (
+                  <li key={attempt.id} className="rounded-xl border border-[#22293F] bg-[#070A12] p-4">
+                    <p className="break-words text-sm font-semibold">{attempt.exam?.name ?? 'Exame'}</p>
+                    {attempt.exam?.provider && <p className="mt-1 text-xs text-[#CBD5E1]">{attempt.exam.provider}</p>}
+                    <p className="mt-3 text-sm text-[#CBD5E1]">Prontidão: <strong className="text-[#04D361]">{Math.round(attempt.readiness * 100)}%</strong> · {new Date(attempt.createdAt).toLocaleDateString('pt-BR')}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </main>
     </div>
   );

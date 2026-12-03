@@ -54,11 +54,11 @@ export const XpBandHeader: React.FC<XpBandHeaderProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <span className="text-xs font-mono font-bold text-[#CBD5E1] uppercase tracking-wider flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-[#04D361] animate-pulse" />
-            Faixas de Maestria &amp; Ligas de XP
+            Faixas de XP
           </span>
           {currentBandInfo && (
             <span className="text-xs font-mono text-[#00E5FF] bg-[#00E5FF]/10 px-3 py-1 rounded-full border border-[#00E5FF]/30 font-bold">
-              Sua Patente: {currentBandInfo.name}
+              Sua faixa: {currentBandInfo.name}
             </span>
           )}
         </div>
@@ -92,8 +92,7 @@ export const XpBandHeader: React.FC<XpBandHeaderProps> = ({
         </div>
 
         <p className="text-xs text-[#64748B] mt-3.5 leading-relaxed font-sans">
-          As faixas de maestria refletem seu avanço técnico contínuo na plataforma. Resolva desafios de código,
-          complete módulos e mantenha sua ofensiva diária ativa para subir de patente.
+          Estas faixas agrupam o XP acumulado para facilitar a leitura do ranking.
         </p>
       </div>
 
@@ -117,7 +116,7 @@ export const XpBandHeader: React.FC<XpBandHeaderProps> = ({
                   </span>
                 ) : (
                   <span className="text-[#04D361] font-bold">
-                    🏆 Você atingiu o nível máximo de maestria na plataforma!
+                    🏆 Você alcançou a última faixa de XP.
                   </span>
                 )}
               </div>

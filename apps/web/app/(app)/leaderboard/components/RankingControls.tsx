@@ -15,7 +15,7 @@ interface RankingControlsProps {
   enrolledCourseIds: readonly string[];
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  totalParticipants: number;
+  totalParticipants: number | null;
 }
 
 export const RankingControls: React.FC<RankingControlsProps> = ({
@@ -40,6 +40,7 @@ export const RankingControls: React.FC<RankingControlsProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('global')}
+            aria-pressed={mode === 'global'}
             className={`px-4 py-2 rounded-lg text-xs font-mono font-bold transition-all flex items-center gap-2 cursor-pointer ${
               mode === 'global'
                 ? 'bg-[#8257E5] text-white shadow-[0_0_15px_rgba(130,87,229,0.4)]'
@@ -53,6 +54,7 @@ export const RankingControls: React.FC<RankingControlsProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('course')}
+            aria-pressed={mode === 'course'}
             className={`px-4 py-2 rounded-lg text-xs font-mono font-bold transition-all flex items-center gap-2 cursor-pointer ${
               mode === 'course'
                 ? 'bg-[#8257E5] text-white shadow-[0_0_15px_rgba(130,87,229,0.4)]'
@@ -70,14 +72,14 @@ export const RankingControls: React.FC<RankingControlsProps> = ({
         </div>
 
         {/* Resumo de Participantes */}
-        <div className="flex items-center gap-2 text-xs font-mono text-[#94A3B8]">
+        {totalParticipants !== null && <div className="flex items-center gap-2 text-xs font-mono text-[#94A3B8]">
           <span className="w-2 h-2 rounded-full bg-[#04D361] animate-pulse" />
           <span>
             {totalParticipants > 0
               ? `${totalParticipants} ${totalParticipants === 1 ? 'desenvolvedor ranqueado' : 'desenvolvedores ranqueados'}`
-              : 'Nenhum competidor nesta divisão'}
+              : 'Nenhum participante'}
           </span>
-        </div>
+        </div>}
       </div>
 
       {/* CONTROLES DE FILTRO E BUSCA */}

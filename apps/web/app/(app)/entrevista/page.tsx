@@ -24,6 +24,8 @@ export default function EntrevistaPage() {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (authLoading) return;
@@ -31,11 +33,15 @@ export default function EntrevistaPage() {
       setLoading(false);
       return;
     }
+    let cancelled = false;
+    setLoading(true);
+    setHistoryError(null);
     listInterviewSessions()
-      .then(setSessions)
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [user, authLoading]);
+      .then((result) => { if (!cancelled) setSessions(result); })
+      .catch((err: Error) => { if (!cancelled) setHistoryError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [user, authLoading, reload]);
 
   async function start() {
     setError(null);
@@ -94,6 +100,23 @@ export default function EntrevistaPage() {
             </div>
           )}
 
+          {authLoading ? (
+            <p role="status" className="text-sm text-[#94A3B8]">Carregando entrevistas...</p>
+          ) : !user ? (
+            <div className="p-6 rounded-2xl bg-[#111420] border border-[#1C2133]">
+              <h2 className="font-bold">Entre para treinar entrevistas</h2>
+              <p className="text-sm text-[#94A3B8] mt-2">Suas sessões ficam vinculadas à sua conta.</p>
+              <Link href="/login" className="inline-block mt-4 text-[#C4B5FD] underline">Entrar</Link>
+            </div>
+          ) : loading ? (
+            <p role="status" className="text-sm text-[#94A3B8]">Carregando entrevistas...</p>
+          ) : historyError ? (
+            <div role="alert" className="p-6 rounded-2xl bg-[#111420] border border-[#1C2133]">
+              <p className="text-sm">Não foi possível carregar suas entrevistas: {historyError}</p>
+              <button type="button" onClick={() => setReload((value) => value + 1)} className="mt-4 text-[#C4B5FD] underline">Tentar novamente</button>
+            </div>
+          ) : (
+          <>
           {/* Sessão Ativa em Destaque (se houver) */}
           {active && (
             <div className="p-6 rounded-3xl bg-gradient-to-r from-[#8257E5]/15 via-[#111420] to-[#00E5FF]/10 border border-[#8257E5]/40 shadow-[0_0_24px_rgba(130,87,229,0.2)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -137,6 +160,7 @@ export default function EntrevistaPage() {
                   <button
                     type="button"
                     onClick={() => setMode('technical')}
+                    aria-pressed={mode === 'technical'}
                     className={`p-5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       mode === 'technical'
                         ? 'bg-[#8257E5]/15 border-[#8257E5] shadow-[0_0_20px_rgba(130,87,229,0.25)]'
@@ -171,6 +195,7 @@ export default function EntrevistaPage() {
                   <button
                     type="button"
                     onClick={() => setMode('behavioral')}
+                    aria-pressed={mode === 'behavioral'}
                     className={`p-5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       mode === 'behavioral'
                         ? 'bg-[#8257E5]/15 border-[#8257E5] shadow-[0_0_20px_rgba(130,87,229,0.25)]'
@@ -204,12 +229,13 @@ export default function EntrevistaPage() {
 
                 {/* Input de Trilha/Cargo */}
                 <div className="p-5 rounded-2xl bg-[#111420] border border-[#1C2133] space-y-3">
-                  <div className="text-xs font-mono uppercase tracking-wider text-[#64748B] font-bold">
+                  <label htmlFor="interview-track" className="block text-xs font-mono uppercase tracking-wider text-[#64748B] font-bold">
                     2. Cargo ou Trilha Alvo (Opcional)
-                  </div>
+                  </label>
                   <div className="relative">
                     <MaterialIcon name="work_outline" className="text-[#64748B] text-lg absolute left-3.5 top-3" />
                     <input
+                      id="interview-track"
                       type="text"
                       value={track}
                       onChange={(e) => setTrack(e.target.value)}
@@ -289,7 +315,6 @@ export default function EntrevistaPage() {
                 {sessions.length} {sessions.length === 1 ? 'sessão realizada' : 'sessões realizadas'}
               </span>
             </div>
-
             {loading ? (
               <div className="p-8 rounded-2xl bg-[#111420] border border-[#1C2133] text-center font-mono text-xs text-[#94A3B8]">
                 Carregando histórico de sessões...
@@ -365,6 +390,8 @@ export default function EntrevistaPage() {
               </div>
             )}
           </div>
+          </>
+          )}
         </main>
 
         {/* Rodapé Minimalista */}

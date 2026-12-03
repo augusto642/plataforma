@@ -56,7 +56,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({ users }) => 
               <th className="py-4 px-4 text-center">Missões Feitas</th>
               <th className="py-4 px-4 text-center">Ofensiva</th>
               <th className="py-4 px-4 text-right">XP Total</th>
-              <th className="py-4 px-4 text-center">Liga / Maestria</th>
+              <th className="py-4 px-4 text-center">Faixa de XP</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1A2133] text-sm">

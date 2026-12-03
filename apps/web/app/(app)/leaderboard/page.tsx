@@ -275,11 +275,11 @@ export default function LeaderboardPage() {
       >
         {/* Header Superior */}
         <StudentHeader
-          title="Classificação &amp; Ligas"
+          title="Ranking e faixas de XP"
           subtitle={
             rankingMode === 'global'
-              ? 'Hall da Fama da Comunidade Nexus Code'
-              : `Divisão da Turma: ${selectedCourse?.title || 'Curso Selecionado'}`
+              ? 'Ranking geral por XP acumulado'
+              : `Ranking por curso: ${selectedCourse?.title || 'selecione um curso'}`
           }
         />
 
@@ -290,20 +290,21 @@ export default function LeaderboardPage() {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#8257E5]/10 border border-[#8257E5]/30 text-[#A379FF] text-xs font-mono font-bold mb-3">
               <MaterialIcon name="emoji_events" className="text-sm text-[#FFA116]" />
               <span>
-                {rankingMode === 'global' ? 'HALL DA FAMA GLOBAL' : 'RANKING POR TURMA MATRICULADA'}
+                {rankingMode === 'global' ? 'RANKING GERAL' : 'RANKING POR CURSO'}
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black font-brand text-white tracking-tight leading-tight">
-              Tabela de{' '}
+              Ranking e{' '}
               <span className="bg-gradient-to-r from-[#A379FF] via-[#00E5FF] to-[#04D361] bg-clip-text text-transparent">
-                Classificação &amp; Maestria
+                faixas de XP
               </span>
             </h1>
             <p className="text-[#94A3B8] text-sm max-w-2xl mt-1 leading-relaxed">
               {rankingMode === 'global'
                 ? 'Conheça os desenvolvedores com maior pontuação acumulada na plataforma. Ganhe XP resolvendo desafios, batalhas de código e projetos práticos.'
-                : 'Acompanhe seu desempenho na turma deste curso. Complete lições e mantenha sua ofensiva ativa para liderar a divisão.'}
+                : 'Acompanhe o ranking dos alunos matriculados neste curso, ordenado pelo XP total acumulado.'}
             </p>
+            <p className="text-[#94A3B8] text-xs mt-2">As faixas são agrupamentos de XP, não ligas ou temporadas. O ranking mostra até 50 participantes.</p>
           </div>
 
           {authLoading ? (
@@ -349,11 +350,15 @@ export default function LeaderboardPage() {
                 enrolledCourseIds={enrolledCourseIds}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
-                totalParticipants={entries.length}
+                totalParticipants={rankingState === 'ready' ? entries.length : null}
               />
 
               {/* ESTADOS DO RANKING */}
-              {rankingState === 'loading' || rankingState === 'idle' ? (
+              {rankingMode === 'course' && courses.length === 0 ? (
+                <StatusPanel icon="🎓" title="Nenhum curso disponível" description="Ainda não há cursos para selecionar.">
+                  <ActionLink href="/courses">Explorar cursos</ActionLink>
+                </StatusPanel>
+              ) : rankingState === 'loading' || rankingState === 'idle' ? (
                 <StatusPanel
                   icon="⚡"
                   title="Atualizando a classificação..."
@@ -399,8 +404,8 @@ export default function LeaderboardPage() {
               ) : entries.length === 0 ? (
                 <StatusPanel
                   icon="🚀"
-                  title="Turma recém-inaugurada!"
-                  description="Ainda não há alunos com pontuação registrada nesta divisão. Conclua o primeiro desafio de código para inaugurar o pódio e liderar o ranking!"
+                  title="Nenhum participante encontrado"
+                  description="Ainda não há participantes neste ranking."
                 >
                   <ActionLink href="/courses">Explorar Desafios</ActionLink>
                 </StatusPanel>
@@ -422,8 +427,8 @@ export default function LeaderboardPage() {
 
         {/* Rodapé */}
         <footer className="h-16 border-t border-[#1C2338] px-8 flex items-center justify-between text-xs font-mono text-[#64748B]">
-          <span>© 2026 Nexus Code • Classificação &amp; Ligas de Maestria</span>
-          <span>Atualizado em tempo real por desafios concluídos</span>
+          <span>Nexus Code • Ranking e faixas de XP</span>
+          <span>Classificação por XP acumulado</span>
         </footer>
       </div>
     </div>
