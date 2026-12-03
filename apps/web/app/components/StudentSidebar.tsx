@@ -34,8 +34,6 @@ export function StudentSidebar() {
     closeMobile,
   } = useSidebar();
 
-  const [customAvatar, setCustomAvatar] = React.useState<string | null>(null);
-  const [customName, setCustomName] = React.useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
   const handleLogout = async () => {
@@ -50,39 +48,13 @@ export function StudentSidebar() {
     }
   };
 
-  React.useEffect(() => {
-    const loadCustomProfile = () => {
-      try {
-        const saved = typeof window !== 'undefined' ? localStorage.getItem('nexus_student_custom_profile') : null;
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed.avatarUrl) setCustomAvatar(parsed.avatarUrl);
-          if (parsed.name) setCustomName(parsed.name);
-        } else {
-          setCustomAvatar('https://images.unsplash.com/photo-1578632767115-351597cf2477?w=300&auto=format&fit=crop&q=80');
-        }
-      } catch {}
-    };
-
-    loadCustomProfile();
-    window.addEventListener('nexus_profile_updated', loadCustomProfile);
-    window.addEventListener('storage', loadCustomProfile);
-    return () => {
-      window.removeEventListener('nexus_profile_updated', loadCustomProfile);
-      window.removeEventListener('storage', loadCustomProfile);
-    };
-  }, []);
-
-  const displayName = user?.name || customName || 'Desenvolvedor';
-  const displayAvatar = customAvatar;
-
-  const userInitials = displayName
+  const userInitials = (user?.name ?? '')
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
     .map((n) => n[0])
     .join('')
-    .toUpperCase() || 'AL';
+    .toUpperCase() || '?';
 
   const userXp = typeof user?.xp === 'number' ? user.xp : 0;
   const userLevel = typeof user?.level === 'number' ? user.level : Math.max(1, Math.floor(userXp / 200) + 1);
@@ -238,47 +210,31 @@ export function StudentSidebar() {
           </div>
 
           {/* Card do Usuário Autenticado */}
-          <div className={isCollapsed ? 'px-2' : 'px-4'}>
+          {user && <div className={isCollapsed ? 'px-2' : 'px-4'}>
             {isCollapsed ? (
               <div className="flex flex-col items-center py-2">
                 <Link
                   href="/profile"
                   className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#8257E5] to-[#00E5FF] p-[1.5px] shrink-0 group overflow-hidden"
-                  title={`${displayName} • Nível ${userLevel}`}
+                  title={`${user.name} • Nível ${userLevel}`}
                 >
-                  {displayAvatar ? (
-                    <img
-                      src={displayAvatar}
-                      alt={displayName}
-                      className="w-full h-full rounded-[10px] object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full rounded-[10px] bg-[#07090E] flex items-center justify-center text-xs font-mono font-bold text-white group-hover:bg-[#121624] transition-colors">
-                      {userInitials}
-                    </div>
-                  )}
+                  <div aria-hidden="true" className="w-full h-full rounded-[10px] bg-[#07090E] flex items-center justify-center text-xs font-mono font-bold text-white group-hover:bg-[#121624] transition-colors">
+                    {userInitials}
+                  </div>
                 </Link>
               </div>
             ) : (
               <div className="p-3 rounded-2xl bg-[#121624] border border-[#1C2338] transition-colors hover:border-[#8257E5]/50">
                 <Link href="/profile" className="flex items-center gap-3 group">
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#8257E5] to-[#00E5FF] p-[1.5px] shrink-0 group-hover:shadow-[0_0_12px_rgba(130,87,229,0.3)] transition-all overflow-hidden">
-                    {displayAvatar ? (
-                      <img
-                        src={displayAvatar}
-                        alt={displayName}
-                        className="w-full h-full rounded-[10px] object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full rounded-[10px] bg-[#07090E] flex items-center justify-center text-xs font-mono font-bold text-white group-hover:bg-[#121624] transition-colors">
-                        {userInitials}
-                      </div>
-                    )}
+                    <div aria-hidden="true" className="w-full h-full rounded-[10px] bg-[#07090E] flex items-center justify-center text-xs font-mono font-bold text-white group-hover:bg-[#121624] transition-colors">
+                      {userInitials}
+                    </div>
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-bold text-white truncate flex items-center gap-1.5">
-                      <span className="truncate group-hover:text-[#A379FF] transition-colors">{displayName}</span>
-                      <span className="px-1.5 py-0.2 rounded bg-[#8257E5]/20 text-[#A379FF] text-[9px] font-mono font-bold shrink-0">PRO</span>
+                      <span className="truncate group-hover:text-[#A379FF] transition-colors">{user.name}</span>
+                      {user.plan === 'pro' && <span className="px-1.5 py-0.2 rounded bg-[#8257E5]/20 text-[#A379FF] text-[9px] font-mono font-bold shrink-0">PRO</span>}
                     </div>
                     <div className="text-[11px] font-mono text-[#94A3B8] truncate">
                       Nível {userLevel} • {userXp.toLocaleString('pt-BR')} XP
@@ -291,7 +247,7 @@ export function StudentSidebar() {
                 </Link>
               </div>
             )}
-          </div>
+          </div>}
 
           {/* Navegação por Grupos */}
           <nav className={`space-y-3 text-xs font-medium ${isCollapsed ? 'px-2' : 'px-3'}`}>

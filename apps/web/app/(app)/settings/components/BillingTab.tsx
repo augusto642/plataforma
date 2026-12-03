@@ -14,7 +14,7 @@ import {
   type MySubscription,
 } from '../../../lib/billing';
 import { isFreeAlphaMode } from '../../../lib/runtime-mode';
-import { apiFetch } from '../../../lib/apiClient';
+import { fetchAccountInterest } from '../billing-interest';
 
 // B37 (Sprint 11) — aba de plano HONESTA.
 // Antes esta tela era um stub fictício: plano "PRO ativo" com renovação
@@ -66,10 +66,7 @@ export const BillingTab: React.FC = () => {
     setSubscriptionLoading(true);
     setSubscriptionError(null);
     setInterestState('loading');
-    apiFetch('/plan-interest/me').then(async (response) => {
-      if (!response.ok) throw new Error();
-      const view: PlanInterestView | null = await response.json();
-      if (view && view.plan !== 'pro' && view.plan !== 'staff') throw new Error();
+    fetchAccountInterest().then((view) => {
       if (active) {
         setInterest(view);
         setInterestState('ready');

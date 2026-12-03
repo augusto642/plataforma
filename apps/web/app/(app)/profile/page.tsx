@@ -128,7 +128,8 @@ export default function ProfilePage() {
                       <div className="grid gap-4 md:grid-cols-2">
                         <section className={`${card} space-y-3`}>
                           <h2 className="font-semibold">Skills comprovadas</h2>
-                          {currentData.profile?.skillsProven.length ? <ul className="flex flex-wrap gap-2">{currentData.profile.skillsProven.map((skill) => <li key={skill} className="rounded-md bg-[#161B2E] px-3 py-1 text-sm text-zinc-200">{skill}</li>)}</ul> : <p className="text-sm text-zinc-400">Nenhuma skill comprovada no seu perfil ainda.</p>}
+                          <p className="text-sm text-zinc-400">Resultado do último cálculo no Talent Match; novas atividades podem não aparecer até você recalcular.</p>
+                          {currentData.profile?.skillsProven.length ? <ul className="flex flex-wrap gap-2">{currentData.profile.skillsProven.map((skill) => <li key={skill} className="rounded-md bg-[#161B2E] px-3 py-1 text-sm text-zinc-200">{skill}</li>)}</ul> : <p className="text-sm text-zinc-400">Nenhuma skill no último cálculo do perfil.</p>}
                           <Link href="/talent" className={link}>Gerenciar perfil e skills</Link>
                         </section>
                         <section className={`${card} space-y-3`}>

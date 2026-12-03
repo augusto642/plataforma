@@ -3,12 +3,14 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../context/AuthContext';
-import { deleteAccount, exportAccountData } from '../privacy';
+import { clearAccountData, deleteAccount, exportAccountData } from '../privacy';
 
 export function PrivacyTab() {
   const { user, isLoading, logout, refreshSession } = useAuth();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmation, setConfirmation] = useState('');
@@ -39,18 +41,30 @@ export function PrivacyTab() {
   }
 
   async function handleDelete() {
-    if (confirmation !== 'EXCLUIR') return;
+    if (confirmation !== 'EXCLUIR' || !user) return;
     setBusy('delete');
     setMessage(null);
     try {
       await deleteAccount();
-    } catch {
-      setMessage({ text: 'Não foi possível excluir sua conta. Tente novamente.', error: true });
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : 'Não foi possível excluir sua conta. Tente novamente.', error: true });
       setBusy(null);
       return;
     }
+    let cleanupFailed = false;
+    try {
+      clearAccountData(user.id);
+    } catch {
+      cleanupFailed = true;
+    }
+    queryClient.clear();
     await logout();
-    router.replace('/login');
+    if (cleanupFailed) {
+      setBusy(null);
+      setMessage({ text: 'Conta excluída, mas não foi possível limpar os dados locais deste navegador. Limpe os dados do site nas configurações do navegador.', error: true });
+    } else {
+      router.replace('/login');
+    }
   }
 
   return (
@@ -68,6 +82,7 @@ export function PrivacyTab() {
           <div className="rounded-xl border border-rose-900/70 bg-[#111625] p-5 space-y-3">
             <h3 className="font-semibold text-white">Excluir minha conta</h3>
             <p className="text-sm text-zinc-400">Esta ação é irreversível. Os dados da conta serão removidos; a remoção no Gitea é processada em segundo plano.</p>
+            <p className="text-sm text-zinc-400">As revisões desta conta e os rascunhos desta aba serão removidos deste navegador. Dados antigos sem identificação de conta e dados em outras abas ou dispositivos não podem ser identificados aqui; limpe-os nas configurações de cada navegador, se necessário.</p>
             {!confirming ? <button type="button" disabled={busy !== null} onClick={() => setConfirming(true)} className="min-h-11 rounded-lg border border-rose-400 px-4 text-sm text-rose-200 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Solicitar exclusão</button> : (
               <div className="space-y-3">
                 <label htmlFor="delete-confirmation" className="block text-sm text-zinc-200">Digite EXCLUIR para confirmar</label>

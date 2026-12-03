@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
@@ -20,43 +20,13 @@ export function StudentHeader({
   const { user } = useAuth();
   const { toggleMobileOpen, toggleCollapsed, isCollapsed } = useSidebar();
 
-  const [customAvatar, setCustomAvatar] = useState<string | null>(null);
-  const [customName, setCustomName] = useState<string | null>(null);
-
-  useEffect(() => {
-    const loadCustomProfile = () => {
-      try {
-        const saved = typeof window !== 'undefined' ? localStorage.getItem('nexus_student_custom_profile') : null;
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed.avatarUrl) setCustomAvatar(parsed.avatarUrl);
-          if (parsed.name) setCustomName(parsed.name);
-        } else {
-          // Preset padrão de avatar com foto
-          setCustomAvatar('https://images.unsplash.com/photo-1578632767115-351597cf2477?w=300&auto=format&fit=crop&q=80');
-        }
-      } catch {}
-    };
-
-    loadCustomProfile();
-    window.addEventListener('nexus_profile_updated', loadCustomProfile);
-    window.addEventListener('storage', loadCustomProfile);
-    return () => {
-      window.removeEventListener('nexus_profile_updated', loadCustomProfile);
-      window.removeEventListener('storage', loadCustomProfile);
-    };
-  }, []);
-
-  const displayName = user?.name || customName || 'Aluno Dev';
-  const displayAvatar = customAvatar;
-
-  const userInitials = displayName
+  const userInitials = (user?.name ?? '')
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
     .map((n) => n[0])
     .join('')
-    .toUpperCase() || 'AL';
+    .toUpperCase() || '?';
 
   const userXp = typeof user?.xp === 'number' ? user.xp : 0;
   const userStreak = typeof user?.streakDays === 'number' ? user.streakDays : 0;
@@ -124,38 +94,27 @@ export function StudentHeader({
           <span>{userXp.toLocaleString('pt-BR')} XP</span>
         </div>
 
-        {/* ACESSO OFICIAL E ÚNICO AO PERFIL (FOTO + NOME + NÍVEL) */}
-        <Link
+        {user && <Link
           href="/profile"
           className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-[#121624] hover:bg-[#1C2338] border border-[#1C2338] hover:border-[#8257E5]/50 transition-all group shrink-0 shadow-sm"
-          title={`Ver perfil e portfólio de ${displayName}`}
+          title={`Ver perfil de ${user.name}`}
         >
-          {/* Avatar com Foto do Aluno */}
           <div className="relative w-8 h-8 rounded-full overflow-hidden bg-gradient-to-tr from-[#8257E5] to-[#00E5FF] p-[1.5px] shrink-0 group-hover:shadow-[0_0_12px_rgba(130,87,229,0.4)] transition-all">
-            {displayAvatar ? (
-              <img
-                src={displayAvatar}
-                alt={displayName}
-                className="w-full h-full rounded-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full rounded-full bg-[#07080C] flex items-center justify-center text-xs font-mono font-bold text-white">
-                {userInitials}
-              </div>
-            )}
+            <div aria-hidden="true" className="w-full h-full rounded-full bg-[#07080C] flex items-center justify-center text-xs font-mono font-bold text-white">
+              {userInitials}
+            </div>
             <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-[#04D361] border border-[#07080C]" />
           </div>
 
-          {/* Nome e Nível do Aluno */}
           <div className="hidden sm:flex flex-col text-left min-w-0">
             <span className="text-xs font-bold text-white group-hover:text-[#A379FF] transition-colors truncate max-w-[130px]">
-              {displayName}
+              {user.name}
             </span>
             <span className="text-[10px] font-mono text-[#94A3B8] leading-tight">
               Nv. {userLevel} • {user?.plan === 'pro' || user?.plan === 'career' ? 'PRO' : 'Aluno'}
             </span>
           </div>
-        </Link>
+        </Link>}
       </div>
     </header>
   );

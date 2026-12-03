@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../lib/apiClient';
+import { useAuth } from '../../context/AuthContext';
+import { readReviewQueue, reviewKeys } from './review-storage';
 
 /**
  * Fase 5 premium (desenho §6.2) — revisão offline-first.
@@ -17,9 +19,6 @@ import { apiFetch } from '../../lib/apiClient';
  * A sincronização registra o resultado, sem mintar XP: revisar offline
  * não dá XP nem streak.
  */
-const CACHE_KEY = 'nexus_review_cache';
-const QUEUE_KEY = 'nexus_review_queue';
-
 type ReviewActivity = {
   id: string;
   title: string;
@@ -40,15 +39,14 @@ type QueuedReview = {
   createdAt: string;
 };
 
-function loadQueue(): QueuedReview[] {
-  try {
-    return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]');
-  } catch {
-    return [];
-  }
+export default function RevisaoPage() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <p role="status">Consultando sua sessão…</p>;
+  if (!user) return <p role="alert">Entre na sua conta para acessar suas revisões.</p>;
+  return <AccountReview key={user.id} userId={user.id} />;
 }
 
-export default function RevisaoPage() {
+function AccountReview({ userId }: { userId: string }) {
   const [activity, setActivity] = useState<ReviewActivity | null>(null);
   const [offline, setOffline] = useState(false);
   const [unavailableReason, setUnavailableReason] = useState<'network' | 'server' | null>(null);
@@ -56,8 +54,10 @@ export default function RevisaoPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
+  const { cache: cacheKey, queue: queueKey } = reviewKeys(userId);
 
-  const syncQueue = useCallback(async (items: QueuedReview[]) => {
+  const syncQueue = useCallback(async (items: QueuedReview[], signal?: AbortSignal) => {
     if (!items.length) return;
     let synced = 0;
     const remaining: QueuedReview[] = [];
@@ -71,34 +71,38 @@ export default function RevisaoPage() {
             score: item.score,
             passed: item.passed,
           }),
+          signal,
         });
+        if (signal?.aborted) return;
         if (res.ok) synced += 1;
         else remaining.push(item);
       } catch {
+        if (signal?.aborted) return;
         remaining.push(item);
       }
     }
-    localStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
+    if (signal?.aborted) return;
+    localStorage.setItem(queueKey, JSON.stringify(remaining));
     setQueue(remaining);
     setStatus(
       synced > 0
         ? `${synced} revisõe(s) sincronizada(s)${remaining.length ? `; ${remaining.length} pendente(s).` : '.'}`
         : 'Sem conexão — a fila continua guardada no aparelho.',
     );
-  }, []);
+  }, [queueKey]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setLoadError(false);
     setStatus(null);
-    setQueue(loadQueue());
+    setQueue(readReviewQueue<QueuedReview>(userId));
     try {
       const loadCachedActivity = (reason: 'network' | 'server') => {
         setOffline(true);
         setUnavailableReason(reason);
         setActivity(null);
         try {
-          const cached = localStorage.getItem(CACHE_KEY);
+          const cached = localStorage.getItem(cacheKey);
           if (!cached) {
             setStatus('Não há revisão guardada neste aparelho.');
             return;
@@ -116,11 +120,12 @@ export default function RevisaoPage() {
 
       let res: Response;
       try {
-        res = await apiFetch('/activities/daily');
+        res = await apiFetch('/activities/daily', { signal });
       } catch {
-        loadCachedActivity('network');
+        if (!signal.aborted) loadCachedActivity('network');
         return;
       }
+      if (signal.aborted) return;
       if (res.status >= 500) {
         loadCachedActivity('server');
         return;
@@ -137,6 +142,7 @@ export default function RevisaoPage() {
       try {
         data = await res.json();
       } catch {
+        if (signal.aborted) return;
         setActivity(null);
         setOffline(false);
         setUnavailableReason(null);
@@ -144,12 +150,13 @@ export default function RevisaoPage() {
         setStatus('Não foi possível ler a resposta da revisão. Tente novamente.');
         return;
       }
+      if (signal.aborted) return;
       setOffline(false);
       setUnavailableReason(null);
       if (data?.activity) {
         setActivity(data.activity);
         try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify(data.activity));
+          localStorage.setItem(cacheKey, JSON.stringify(data.activity));
         } catch {
           setStatus('Não foi possível guardar a revisão neste aparelho para uso offline.');
         }
@@ -158,17 +165,19 @@ export default function RevisaoPage() {
         setStatus('Nenhuma atividade de revisão disponível no momento.');
       }
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [cacheKey, userId]);
 
   useEffect(() => {
-    load();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    load(controller.signal);
     const onOnline = () => {
       setOffline(false);
       setUnavailableReason(null);
       setStatus('Conexão de volta — sincronizando a fila…');
-      syncQueue(loadQueue());
+      syncQueue(readReviewQueue<QueuedReview>(userId), controller.signal);
     };
     const onOffline = () => {
       setOffline(true);
@@ -177,10 +186,12 @@ export default function RevisaoPage() {
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     return () => {
+      controller.abort();
+      controllerRef.current = null;
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [load, syncQueue]);
+  }, [load, syncQueue, userId]);
 
   function grade(passed: boolean) {
     if (!activity) return;
@@ -192,8 +203,8 @@ export default function RevisaoPage() {
       passed,
       createdAt: new Date().toISOString(),
     };
-    const next = [...loadQueue(), item];
-    localStorage.setItem(QUEUE_KEY, JSON.stringify(next));
+    const next = [...readReviewQueue<QueuedReview>(userId), item];
+    localStorage.setItem(queueKey, JSON.stringify(next));
     setQueue(next);
     setStatus(
       unavailableReason === 'server'
@@ -202,7 +213,7 @@ export default function RevisaoPage() {
         ? 'Resposta guardada offline — será sincronizada ao voltar a conexão.'
         : 'Resposta guardada — sincronizando…',
     );
-    if (!offline) syncQueue(next);
+    if (!offline && controllerRef.current) syncQueue(next, controllerRef.current.signal);
   }
 
   return (
@@ -218,6 +229,7 @@ export default function RevisaoPage() {
               Pratique lembrar antes de avaliar sua resposta. A atividade carregada pode ser revisada offline;
               a execução de código continua sempre online e não acontece nesta página.
             </p>
+            <p className="text-sm text-[#94A3B8]">Revisões antigas sem identificação de conta não são carregadas nem sincronizadas automaticamente.</p>
           </div>
 
           <div className="grid gap-3 md:grid-cols-3" aria-label="Como funciona a revisão espaçada">
@@ -292,7 +304,7 @@ export default function RevisaoPage() {
         ) : (
           <div className="space-y-3 rounded-2xl border border-[#22293F] bg-[#0D111C] p-6">
             <p className="text-sm text-[#94A3B8]">{loadError ? 'Não foi possível carregar a revisão.' : 'Nenhuma revisão carregada.'}</p>
-            <button type="button" className="rounded-xl border border-[#8257E5]/50 px-4 py-2 text-sm font-semibold text-[#C4B5FD] hover:bg-[#8257E5]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C4B5FD]" onClick={load}>
+            <button type="button" className="rounded-xl border border-[#8257E5]/50 px-4 py-2 text-sm font-semibold text-[#C4B5FD] hover:bg-[#8257E5]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C4B5FD]" onClick={() => { if (controllerRef.current) void load(controllerRef.current.signal); }}>
               Tentar novamente
             </button>
           </div>
@@ -310,7 +322,9 @@ export default function RevisaoPage() {
             <button
               type="button"
               className="cursor-pointer rounded-xl bg-[#8257E5] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#7046d1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C4B5FD]"
-              onClick={() => syncQueue(loadQueue())}
+              onClick={() => {
+                if (controllerRef.current) syncQueue(readReviewQueue<QueuedReview>(userId), controllerRef.current.signal);
+              }}
             >
               Sincronizar agora
             </button>
