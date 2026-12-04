@@ -14,11 +14,12 @@ describe('acesso offline a revisões', () => {
     expect(html).not.toContain('Sincronizar agora');
   });
 
-  it('não disponibiliza dados antigos sem titular para outra conta', () => {
+  it('oferece cópia manual de dados antigos sem vinculá-los à conta', () => {
     auth.user = { id: 'outra-conta' };
     const html = renderToStaticMarkup(React.createElement(RevisaoPage));
     expect(html).toContain('Revisões antigas sem identificação de conta');
-    expect(html).not.toContain('Baixar cópia dos dados antigos');
+    expect(html).toContain('Baixar cópia dos dados antigos');
+    expect(html).not.toContain('Sincronizar agora');
     auth.user = null;
   });
 });

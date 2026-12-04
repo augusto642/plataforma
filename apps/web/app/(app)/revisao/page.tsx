@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../lib/apiClient';
 import { useAuth } from '../../context/AuthContext';
-import { readReviewQueue, reviewKeys } from './review-storage';
+import { readLegacyReviewBackup, readReviewQueue, reviewKeys } from './review-storage';
 import { syncReviewQueue, type QueuedReview } from './review-client';
 
 /**
@@ -223,6 +223,28 @@ function AccountReview({ userId }: { userId: string }) {
     if (!offline && controllerRef.current) syncQueue(next, controllerRef.current.signal);
   }
 
+  function downloadLegacyBackup() {
+    try {
+      const data = readLegacyReviewBackup();
+      if (data.cache === null && data.queue === null) {
+        setStatus('Não há dados de revisão antigos neste navegador.');
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      try {
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = 'revisoes-antigas-sem-titular.json';
+        anchor.click();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      setStatus('Cópia dos dados antigos iniciada. Ela não foi vinculada à sua conta.');
+    } catch {
+      setStatus('Não foi possível copiar os dados antigos deste navegador.');
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#070A12] font-sans text-[#F4F4F5]">
       <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 md:p-10">
@@ -237,6 +259,17 @@ function AccountReview({ userId }: { userId: string }) {
               a execução de código continua sempre online e não acontece nesta página.
             </p>
             <p className="text-sm text-[#94A3B8]">Revisões antigas sem identificação de conta não são carregadas nem sincronizadas automaticamente.</p>
+            <p className="text-sm text-[#94A3B8]">
+              Se você reconhecer os dados antigos deste navegador como seus, pode baixar uma cópia para recuperação manual.
+              Eles podem pertencer a outra pessoa; a cópia não vincula nem envia os dados para esta conta.
+            </p>
+            <button
+              type="button"
+              onClick={downloadLegacyBackup}
+              className="min-h-11 text-sm text-[#C4B5FD] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8257E5]"
+            >
+              Baixar cópia dos dados antigos
+            </button>
           </div>
 
           <div className="grid gap-3 md:grid-cols-3" aria-label="Como funciona a revisão espaçada">
