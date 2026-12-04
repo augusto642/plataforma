@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import CertificacoesPage from './page';
 import { makeDomainScores } from './scores';
 import { MinhasCertificacoesView, certificateKindLabel, type StudentCertificate } from './minhas-certificacoes';
+import { MinhasMedalhasView, type StudentBadge } from './minhas-medalhas';
 
 describe('registro de resultados por domínio', () => {
   it('envia os números informados, inclusive zero acertos', () => {
@@ -35,6 +36,7 @@ describe('página de certificações', () => {
     expect(html).toContain('Carregando exames');
     expect(html).toContain('Carregando tentativas');
     expect(html).toContain('Carregando certificados');
+    expect(html).toContain('Carregando medalhas');
     expect(html).toContain('Esta página não aplica o simulado');
     expect(html).toContain('não garante aprovação');
     expect(html).not.toContain('Alexandre');
@@ -90,5 +92,48 @@ describe('meus certificados', () => {
   it('usa rótulo genérico para tipos desconhecidos', () => {
     expect(certificateKindLabel('track')).toBe('Trilha');
     expect(certificateKindLabel('unknown')).toBe('Certificado');
+  });
+});
+
+const badge: StudentBadge = {
+  id: 'b1',
+  badgeCode: 'first-steps',
+  title: 'Primeiros passos',
+  description: 'Concluiu a primeira atividade.',
+  icon: '🏁',
+  unlockedAt: '2026-03-10T12:00:00.000Z',
+};
+
+describe('minhas medalhas', () => {
+  it('lista medalhas reais com título, descrição e data de desbloqueio', () => {
+    const html = renderToStaticMarkup(React.createElement(MinhasMedalhasView, {
+      state: 'ready',
+      badges: [badge],
+      onRetry: () => {},
+    }));
+    expect(html).toContain('Primeiros passos');
+    expect(html).toContain('Concluiu a primeira atividade.');
+    expect(html).toContain('Desbloqueada em 10/03/2026');
+    expect(html).toContain('🏁');
+    expect(html).not.toContain('/badges/');
+  });
+
+  it('mostra estado vazio quando não há medalhas', () => {
+    const html = renderToStaticMarkup(React.createElement(MinhasMedalhasView, {
+      state: 'ready',
+      badges: [],
+      onRetry: () => {},
+    }));
+    expect(html).toContain('Você ainda não desbloqueou medalhas.');
+  });
+
+  it('oferece nova tentativa quando a carga falha', () => {
+    const html = renderToStaticMarkup(React.createElement(MinhasMedalhasView, {
+      state: 'error',
+      badges: [],
+      onRetry: () => {},
+    }));
+    expect(html).toContain('Não foi possível carregar suas medalhas.');
+    expect(html).toContain('Tentar novamente');
   });
 });

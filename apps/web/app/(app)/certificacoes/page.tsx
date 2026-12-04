@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/apiClient';
 import { makeDomainScores, type Tallies } from './scores';
 import { MinhasCertificacoes } from './minhas-certificacoes';
+import { MinhasMedalhas } from './minhas-medalhas';
 
 type CertExam = { id: string; provider: string; name: string; domains: string[] };
 type Attempt = {
@@ -280,6 +281,7 @@ export default function CertificacoesPage() {
         </div>
 
         <MinhasCertificacoes />
+        <MinhasMedalhas />
       </main>
     </div>
   );

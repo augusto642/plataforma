@@ -21,4 +21,9 @@ export class GamificationController {
   async getXpHistory(@CurrentUser() user: JwtPayload) {
     return this.gamification.getXpHistory(user.sub);
   }
+
+  @Get('badges')
+  async getBadges(@CurrentUser() user: JwtPayload) {
+    return this.gamification.getUserBadges(user.sub);
+  }
 }

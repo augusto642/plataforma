@@ -6,6 +6,7 @@ describe('GamificationController', () => {
   let service: {
     claimDailyBonus: jest.Mock;
     getDailyBonusStatus: jest.Mock;
+    getUserBadges: jest.Mock;
     getXpHistory: jest.Mock;
   };
 
@@ -13,6 +14,7 @@ describe('GamificationController', () => {
     service = {
       claimDailyBonus: jest.fn(),
       getDailyBonusStatus: jest.fn(),
+      getUserBadges: jest.fn(),
       getXpHistory: jest.fn(),
     };
     controller = new GamificationController(service as unknown as GamificationService);
@@ -52,5 +54,14 @@ describe('GamificationController', () => {
 
     await expect(controller.getXpHistory(user)).resolves.toEqual(history);
     expect(service.getXpHistory).toHaveBeenCalledWith('user-1');
+  });
+
+  it('deve listar as medalhas do usuário autenticado', async () => {
+    const badges = [{ badgeCode: 'first_course', title: 'Primeiro curso', icon: '🏆' }];
+    service.getUserBadges.mockResolvedValueOnce(badges);
+    const user: any = { sub: 'user-1' };
+
+    await expect(controller.getBadges(user)).resolves.toEqual(badges);
+    expect(service.getUserBadges).toHaveBeenCalledWith('user-1');
   });
 });
