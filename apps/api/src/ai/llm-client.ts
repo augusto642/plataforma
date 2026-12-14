@@ -13,6 +13,7 @@ import {
   LlmUnavailableReason,
 } from './llm/llm-provider';
 import { OpenAiCompatibleProvider } from './llm/openai-compatible.provider';
+import { PipelineBudgetService } from './llm/pipeline-budget.service';
 
 export type { LlmChatMessage } from './llm/llm-provider';
 export {
@@ -95,6 +96,7 @@ export class LlmClient {
     // Pro por causa do `User.plan` defasado. Sem ele (construção
     // manual/testes), vale a leitura direta com fallback seguro.
     @Optional() private readonly entitlements?: EntitlementsService,
+    @Optional() private readonly pipelineBudget?: PipelineBudgetService,
   ) {
     this.enabled = this.resolveEnabled();
     this.provider = this.enabled ? this.resolveProvider() : null;
@@ -370,16 +372,20 @@ export class LlmClient {
     this.assertAllowedModel(opts.model);
     const startedAt = Date.now();
     const reserved = await this.reserveQuota(opts);
+    const pipeline = this.pipelineAccounting(opts);
     try {
       const result = await this.provider.complete({
         messages: opts.messages,
         model: opts.model,
         jsonMode: opts.jsonMode,
         timeoutMs: opts.timeoutMs,
+        beforeRequest: pipeline.beforeRequest,
       });
       this.recordUsage(opts, startedAt, 'success', result.usage);
+      await pipeline.finish('success');
       return result.content;
     } catch (err) {
+      await pipeline.finish('error');
       if (reserved && this.usage && opts.userId) {
         await this.usage.refund(opts.userId);
       }
@@ -407,6 +413,7 @@ export class LlmClient {
     this.assertAllowedModel(opts.model);
     const startedAt = Date.now();
     const reserved = await this.reserveQuota(opts);
+    const pipeline = this.pipelineAccounting(opts);
     let yielded = 0;
     try {
       for await (const delta of this.provider.stream({
@@ -414,6 +421,7 @@ export class LlmClient {
         model: opts.model,
         jsonMode: opts.jsonMode,
         timeoutMs: opts.timeoutMs,
+        beforeRequest: pipeline.beforeRequest,
       })) {
         yielded++;
         yield delta;
@@ -421,7 +429,9 @@ export class LlmClient {
       // Streaming não traz usage dos provedores nesta camada: a chamada
       // conta para a cota, mas os tokens ficam sem registro (declarado).
       this.recordUsage(opts, startedAt, 'success', undefined);
+      await pipeline.finish('success');
     } catch (err) {
+      await pipeline.finish('error');
       // Falha antes do primeiro delta: a chamada não consumiu nada do
       // aluno — estorna a reserva. Depois do primeiro delta, houve
       // consumo parcial e a reserva fica.
@@ -436,7 +446,33 @@ export class LlmClient {
       }
       this.recordUsage(opts, startedAt, 'error', undefined, kind);
       throw err;
+    } finally {
+      await pipeline.finish('cancelled');
     }
+  }
+
+  private pipelineAccounting(opts: LlmRequestOptions): {
+    beforeRequest?: () => Promise<void>;
+    finish: (outcome: 'success' | 'error' | 'cancelled') => Promise<void>;
+  } {
+    if (!opts.purpose?.startsWith('knowledge-')) return { finish: async () => undefined };
+    if (!this.pipelineBudget) throw new LlmRequestError('Pipeline budget PostgreSQL unavailable', undefined, false, 'unavailable');
+    const budget = this.pipelineBudget;
+    const purpose = opts.purpose;
+    let reservation: string | null = null;
+    const finish = async (outcome: 'success' | 'error' | 'cancelled') => {
+      if (!reservation) return;
+      const id = reservation;
+      reservation = null;
+      await budget.finish(id, outcome);
+    };
+    return {
+      beforeRequest: async () => {
+        await finish('error');
+        reservation = await budget.reserve(purpose, this.provider!.id, opts.model ?? this.provider!.model);
+      },
+      finish,
+    };
   }
 
   private assertAllowedModel(model: string | undefined): void {

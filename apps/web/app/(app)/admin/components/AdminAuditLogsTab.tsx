@@ -106,7 +106,7 @@ export const AdminAuditLogsTab: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-white font-heading">Auditoria &amp; Certificados</h2>
+          <h2 className="text-xl font-bold text-white font-heading">Auditoria administrativa</h2>
           <p className="mt-0.5 text-xs text-[#A1A1AA]">
             Ações de operação de filas são registros reais; lacunas de auditoria permanecem explícitas.
           </p>
@@ -249,12 +249,6 @@ export const AdminAuditLogsTab: React.FC = () => {
         description="Papéis, planos, cursos, salas especializadas e controles de filas são auditados. Alterações em KMS, instrutores e outras ações administrativas ainda não entram nessa trilha."
       />
 
-      <UnavailableCard
-        icon="📜"
-        title="Certificados emitidos"
-        badge="Listagem não disponível"
-        description="Não há endpoint de listagem ou revogação de certificados para o painel. A verificação pública consulta o registro persistido na emissão; código desconhecido retorna não encontrado."
-      />
     </div>
   );
 };

@@ -17,14 +17,14 @@
  *   (diário, 03h00 America/Sao_Paulo). O cron NÃO faz commit nem push: o
  *   operador revisa o diff do registro e commita quando aprovar.
  *
- * Sem credencial Drive (Q1 pendente), rode com --fixture: o cliente real
- * (Google Drive API, files.list com q="modifiedTime > watermark and trashed=false")
- * só é instanciado quando GOOGLE_DRIVE_CREDENTIALS existir; sem ela, o script
- * falha com mensagem explícita em vez de fingir uma varredura.
+ * Sem credencial Drive, rode com --fixture: o cliente real usa a conta de
+ * serviço do cofre administrativo ou de GOOGLE_DRIVE_CREDENTIALS e falha
+ * explicitamente se nenhuma estiver disponível.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getDriveCredentials } from './knowledge-drive-secret.mjs';
 
 export function fingerprint(f) {
   // D2: md5Checksum primário; sem ele, (modifiedTime, size) + flag unverified.
@@ -40,14 +40,13 @@ export function hashStatus(f) {
  * arquivos do Drive e devolve o registro atualizado + relatório.
  * Nunca apaga registros: arquivo some do Drive => relatório de órfãos.
  */
-export function reconcile(registry, files) {
+export function reconcile(registry, files, { completeListing = true } = {}) {
   const byId = new Map((registry.records || []).map((r) => [r.driveFileId, r]));
   let discovered = 0, changed = 0, ignored = 0;
   const seen = new Set();
   for (const f of files) {
     if (f.trashed) continue;
     seen.add(f.id);
-    const fp = fingerprint(f);
     const rec = byId.get(f.id);
     if (!rec) {
       byId.set(f.id, {
@@ -59,9 +58,11 @@ export function reconcile(registry, files) {
         attempts: 0, lastError: null, reviewStatus: 'draft',
       });
       discovered++;
-    } else if (rec.status === 'extracted' && (rec.md5Checksum !== (f.md5Checksum || null) || rec.modifiedTime !== f.modifiedTime || rec.sizeBytes !== f.size)) {
-      // Fingerprint diferente => changed; lição antiga preservada até a nova validar (§1.4).
-      rec.status = 'changed'; rec.statusChangedAt = new Date().toISOString();
+    } else if (['pending', 'extracted', 'changed'].includes(rec.status) &&
+      (rec.md5Checksum !== (f.md5Checksum || null) || rec.modifiedTime !== f.modifiedTime ||
+        String(rec.sizeBytes ?? '') !== String(f.size ?? ''))) {
+      if (rec.status === 'extracted') rec.status = 'changed';
+      rec.statusChangedAt = new Date().toISOString();
       rec.md5Checksum = f.md5Checksum || null; rec.modifiedTime = f.modifiedTime; rec.sizeBytes = f.size;
       rec.hashStatus = hashStatus(f); rec.drivePath = f.path || rec.drivePath;
       changed++;
@@ -69,9 +70,27 @@ export function reconcile(registry, files) {
       ignored++;
     }
   }
-  const orphans = [...byId.keys()].filter((id) => !seen.has(id));
+  const orphans = completeListing ? [...byId.keys()].filter((id) => !seen.has(id)) : null;
   const records = [...byId.values()].sort((a, b) => (a.driveFileId < b.driveFileId ? -1 : 1));
-  return { registry: { ...registry, generatedAt: new Date().toISOString(), records }, report: { discovered, changed, ignored, orphans: orphans.length, orphanIds: orphans } };
+  return { registry: { ...registry, generatedAt: new Date().toISOString(), records }, report: { discovered, changed, ignored, orphans: orphans?.length ?? null, orphanIds: orphans } };
+}
+
+export function incrementalDriveQuery(watermark) {
+  if (typeof watermark !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(watermark) ||
+      !Number.isFinite(Date.parse(watermark))) {
+    throw new Error('Marca temporal do Drive inválida.');
+  }
+  return `modifiedTime >= '${new Date(watermark).toISOString()}' and trashed = false`;
+}
+
+export function advanceWatermark(watermark, files) {
+  incrementalDriveQuery(watermark);
+  let latest = Date.parse(watermark);
+  for (const file of files) {
+    incrementalDriveQuery(file.modifiedTime);
+    latest = Math.max(latest, Date.parse(file.modifiedTime));
+  }
+  return new Date(latest).toISOString();
 }
 
 export function loadState(path) {
@@ -112,26 +131,26 @@ if (isMain) {
         throw new Error(`fixture: erro simulado na listagem após ${fixture.failAt} arquivos (fail-closed: cursor não avança)`);
       }
       files = fixture.files || [];
-    } else if (process.env.GOOGLE_DRIVE_CREDENTIALS) {
-      // Cliente real (Q1): lista por watermark. O escopo efetivo vem do
+    } else {
+      // Cliente real: lista por watermark. O escopo efetivo vem do
       // compartilhamento — a conta de serviço só enxerga as pastas
       // compartilhadas com ela; filtro por âncoras do course-map é
       // trabalho futuro, não inventado aqui.
       const { createDriveClient, parseServiceAccountCredentials } = await import('./drive-client.mjs');
-      const client = createDriveClient(parseServiceAccountCredentials(process.env.GOOGLE_DRIVE_CREDENTIALS));
-      const listed = await client.listFiles({ q: `modifiedTime > '${state.driveWatermark}' and trashed = false` });
+      const credential = await getDriveCredentials();
+      if (!credential) throw new Error('Credencial Drive ausente no painel e no ambiente.');
+      const client = createDriveClient(parseServiceAccountCredentials(credential));
+      const listed = await client.listFiles({ q: incrementalDriveQuery(state.driveWatermark) });
       files = listed.map((f) => ({ ...f, path: f.name }));
-    } else {
-      throw new Error('sem credencial Drive (GOOGLE_DRIVE_CREDENTIALS ausente — Q1 pendente). Rode com --fixture para teste, ou forneça a credencial quando a Q1 for decidida.');
     }
     const registry = JSON.parse(readFileSync(registryPath, 'utf8'));
-    const { registry: next, report } = reconcile(registry, files);
+    const watermark = advanceWatermark(state.driveWatermark, files);
+    const { registry: next, report } = reconcile(registry, files, { completeListing: false });
     // Ordem D3: gravar registro PRIMEIRO, só então avançar o watermark.
     atomicWrite(registryPath, `${JSON.stringify(next, null, 2)}\n`);
-    const watermark = files.reduce((max, f) => (f.modifiedTime > max ? f.modifiedTime : max), state.driveWatermark);
     const nextState = { scope, lastScanAt: new Date().toISOString(), driveWatermark: watermark, lastPageToken: null, lastRun: { status: 'ok', ...report, orphanIds: undefined } };
     atomicWrite(statePath, `${JSON.stringify(nextState, null, 2)}\n`);
-    console.log(`drive-rescan: novos=${report.discovered} alterados=${report.changed} ignorados=${report.ignored} órfãos=${report.orphans}`);
+    console.log(`drive-rescan: novos=${report.discovered} alterados=${report.changed} ignorados=${report.ignored} órfãos=não verificados (varredura incremental)`);
   } catch (err) {
     console.error(`drive-rescan: FALHOU (fail-closed, cursor não avançou): ${err.message}`);
     process.exit(1);

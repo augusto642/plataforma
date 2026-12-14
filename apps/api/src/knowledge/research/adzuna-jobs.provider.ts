@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '../../cache/cache.service';
 import {
@@ -8,6 +8,7 @@ import {
   type MarketQuery,
 } from './providers';
 import { reserveJobResearchCall } from './market-budget';
+import { IntegrationSecretsService } from '../integration-secrets.service';
 
 const API_BASE_URL = 'https://api.adzuna.com/v1/api/jobs';
 const DEFAULT_TIMEOUT_MS = 8_000;
@@ -27,18 +28,24 @@ export class AdzunaJobsProvider implements JobMarketSourceProvider {
   constructor(
     private readonly config: ConfigService,
     private readonly cache: CacheService,
+    @Optional() private readonly secrets?: IntegrationSecretsService,
   ) {}
 
-  isConfigured(): boolean {
-    return Boolean(
-      this.config.get<string>('ADZUNA_APP_ID')?.trim() &&
-        this.config.get<string>('ADZUNA_APP_KEY')?.trim(),
-    );
+  private async credentials() {
+    if (this.secrets) {
+      const [appId, appKey] = await Promise.all([this.secrets.get('ADZUNA_APP_ID'), this.secrets.get('ADZUNA_APP_KEY')]);
+      return { appId, appKey };
+    }
+    return { appId: this.config.get<string>('ADZUNA_APP_ID')?.trim(), appKey: this.config.get<string>('ADZUNA_APP_KEY')?.trim() };
+  }
+
+  async isConfigured(): Promise<boolean> {
+    const { appId, appKey } = await this.credentials();
+    return Boolean(appId && appKey);
   }
 
   async searchDocuments(query: MarketQuery): Promise<JobMarketDocument[]> {
-    const appId = this.config.get<string>('ADZUNA_APP_ID')?.trim();
-    const appKey = this.config.get<string>('ADZUNA_APP_KEY')?.trim();
+    const { appId, appKey } = await this.credentials();
     if (!appId || !appKey) {
       throw new ProviderUnavailable(this.id, 'ADZUNA_APP_ID/ADZUNA_APP_KEY ausentes');
     }

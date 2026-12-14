@@ -130,4 +130,21 @@ describe('ResearchService', () => {
     const noDir = new ResearchService(undefined, noKeyVideo as never, okRepos as never, noKeyJobs as never);
     await expect(noDir.createReferenceDraft(reference)).rejects.toThrow('Diretório de pesquisa indisponível');
   });
+
+  it('persiste análise pública em pesquisa separada e ainda não aprovada', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'research-inspect-'));
+    const repos = { ...okRepos, inspectRepository: async () => ({
+      fullName: 'org/app', url: 'https://github.com/org/app', description: null, license: 'MIT',
+      archived: false, defaultBranch: 'main', commit: 'a'.repeat(40), languages: [], rootEntries: [], rootEntriesTruncated: false,
+    }) };
+    const svc = new ResearchService(undefined, noKeyVideo as any, repos, noKeyJobs as any, { researchDir: dir });
+    const doc = await svc.inspectReference({
+      candidateId: '01234567-89ab-4cde-8fab-0123456789ab', kind: 'repository', title: 'Projeto',
+      url: 'https://github.com/org/app', author: null, license: 'MIT',
+    });
+    expect(doc.status).toBe('draft');
+    expect(doc.sourceAnalysis?.type).toBe('repository');
+    expect(JSON.parse(readFileSync(join(dir, `${doc.id}.json`), 'utf8')).status).toBe('draft');
+    expect(svc.findApprovedForGoal('Projeto')).toBeNull();
+  });
 });

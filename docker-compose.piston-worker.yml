@@ -56,7 +56,7 @@ services:
       context: ./infra/piston/gateway
       dockerfile: Dockerfile
     ports:
-      - '${PISTON_BIND_IP:-127.0.0.1}:2000:2000'
+      - '${PISTON_BIND_IP:-127.0.0.1}:${PISTON_BIND_PORT:-2000}:2000'
     environment:
       PISTON_AUTH_TOKEN: ${PISTON_AUTH_TOKEN:?Generate the same 64-character token used by the API}
       PISTON_GATEWAY_MAX_CONCURRENT: ${PISTON_GATEWAY_MAX_CONCURRENT:-4}

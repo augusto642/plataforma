@@ -8,18 +8,35 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
+  Header,
+  Patch,
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { Role } from '@prisma/client';
-import { AddOrgMemberDto, CreateOrganizationDto } from './dto/organizations.dto';
+import { AddOrgMemberDto, CreateOrganizationDto, UpdateOrganizationDto } from './dto/organizations.dto';
 import { OrganizationsService } from './organizations.service';
+import { AdminListQueryDto } from '../common/dto/admin-list-query.dto';
 
 /** Fase 4 premium (desenho §5.2) — enabler B2B, sem operação comercial. */
 @Controller('organizations')
 export class OrganizationsController {
   constructor(private readonly orgs: OrganizationsService) {}
+
+  @Get('admin')
+  @Roles(Role.admin)
+  @Header('Cache-Control', 'no-store')
+  listAdmin(@Query() query: AdminListQueryDto) {
+    return this.orgs.listAdmin(query);
+  }
+
+  @Patch(':id')
+  @Roles(Role.admin)
+  update(@CurrentUser() user: JwtPayload, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateOrganizationDto) {
+    return this.orgs.update({ userId: user.sub, role: user.role }, id, dto);
+  }
 
   @Post()
   @Roles(Role.admin)

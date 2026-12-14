@@ -203,3 +203,5 @@ export interface CertificateVerificationDto {
   competencies: string[];
   signatureValid: boolean;
 }
+export { readInteractiveLesson, readLessonVisual } from './interactive-lesson';
+export type { InteractiveLesson, LessonVisual } from './interactive-lesson';

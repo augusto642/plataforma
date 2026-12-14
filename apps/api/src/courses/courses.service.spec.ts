@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
+import { Prisma } from '@prisma/client';
 import { CacheService } from '../cache/cache.service';
 import { ConfigError } from '../config/secrets.validation';
 import { GiteaService } from '../gitea/gitea.service';
@@ -384,7 +385,9 @@ describe('CoursesService', () => {
       create: jest.fn(),
       update: jest.fn(),
       count: jest.fn(),
+      delete: jest.fn(),
     },
+    catalogTrackCourse: { count: jest.fn() },
     adminAuditEvent: {
       create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
     },
@@ -444,6 +447,42 @@ describe('CoursesService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('delete', () => {
+    const foreignKeyError = () => new Prisma.PrismaClientKnownRequestError('foreign key', {
+      code: 'P2003', clientVersion: 'test',
+    });
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      mockCacheService.get.mockResolvedValue(null);
+      mockPrismaService.course.findUnique.mockResolvedValue({ id: 'course-1', instructorId });
+      mockPrismaService.catalogTrackCourse.count.mockResolvedValue(0);
+    });
+
+    it('informa como resolver o vínculo com uma trilha sem invalidar o cache', async () => {
+      mockPrismaService.course.delete.mockRejectedValue(foreignKeyError());
+      mockPrismaService.catalogTrackCourse.count.mockResolvedValue(1);
+      await expect(service.delete('course-1', instructorId)).rejects.toThrow(
+        'Este curso está vinculado a uma trilha. Remova-o das trilhas antes de excluí-lo.',
+      );
+      expect(mockPrismaService.catalogTrackCourse.count).toHaveBeenCalledWith({ where: { courseId: 'course-1' } });
+      expect(mockCacheService.del).not.toHaveBeenCalled();
+    });
+
+    it('preserva falhas de integridade que não envolvem trilhas', async () => {
+      const error = foreignKeyError();
+      mockPrismaService.course.delete.mockRejectedValue(error);
+      await expect(service.delete('course-1', instructorId)).rejects.toBe(error);
+    });
+
+    it('exclui curso não referenciado e invalida o cache', async () => {
+      mockPrismaService.course.delete.mockResolvedValue({ id: 'course-1' });
+      await service.delete('course-1', instructorId);
+      expect(mockCacheService.del).toHaveBeenCalledWith('courses:public-catalog');
+      expect(mockPrismaService.catalogTrackCourse.count).not.toHaveBeenCalled();
+    });
   });
 
   describe('create', () => {

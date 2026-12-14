@@ -82,6 +82,18 @@ describe('market to practice and private evidence', () => {
     expect(prisma.activity.findMany).not.toHaveBeenCalled();
   });
 
+  it('associa tags explícitas da linguagem mesmo sem curso inicial ou atividade de funções', async () => {
+    const signals = [{ skill: 'Python' }, { skill: 'TypeScript' }, { skill: 'desconhecida' }];
+    const prisma = { activity: { findMany: jest.fn() } };
+    const service = new SkillEvidenceService(prisma as never, {
+      getMyInvestigation: jest.fn().mockResolvedValue({ status: 'ready', startCourse: null, marketSkillEvidence: signals }),
+    } as never);
+    const goals = await service.goals('learner');
+    expect(goals.map((goal) => goal.knowledgeTopics)).toEqual([['python'], ['typescript'], []]);
+    expect(goals.every((goal) => goal.practice === null)).toBe(true);
+    expect(prisma.activity.findMany).not.toHaveBeenCalled();
+  });
+
   it('passes fixture outcomes through the runner and evaluator into private evidence', async () => {
     const activity = {
       id: 'a', courseId: 'c', title: 'Funções', language: 'python',

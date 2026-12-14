@@ -140,6 +140,8 @@ export class BillingController {
       status: query.status,
       plan: query.plan,
       userId: query.userId,
+      page: query.page,
+      limit: query.limit,
     });
   }
 

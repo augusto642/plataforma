@@ -24,6 +24,7 @@ async function main(): Promise<void> {
       transcript: input.transcript,
       fileName: input.fileName,
       courseName: input.courseName,
+      allowedTopics: input.allowedTopics,
     });
     process.stdout.write(`${JSON.stringify(out)}\n`);
   } finally {

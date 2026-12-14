@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { validate } from 'class-validator';
-import { CreateKnowledgeReferenceDto, ReviewKnowledgeReferenceDto } from './dto/knowledge-reference.dto';
+import { CreateKnowledgeReferenceDto, InspectKnowledgeReferenceDto, ReviewKnowledgeReferenceDto } from './dto/knowledge-reference.dto';
 import { KnowledgeReferencesService } from './knowledge-references.service';
 
 describe('KnowledgeReferencesService', () => {
@@ -141,6 +141,17 @@ describe('KnowledgeReferencesService', () => {
     }));
   });
 
+  it('audita autorização separadamente da revisão do link', async () => {
+    tx.knowledgeCurationCandidate.findUnique.mockResolvedValue({
+      id: 'candidate', status: 'pending', reference: { status: 'approved' },
+    });
+    await service.requestResearchDraft('candidate', 'admin', { contentProcessingAuthorized: true });
+    expect(tx.adminAuditEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ action: 'knowledge.curation.inspection_requested', newValue: 'manifest-authorized' }),
+    }));
+    expect(await validate(Object.assign(new InspectKnowledgeReferenceDto(), { contentProcessingAuthorized: 'true' }))).not.toHaveLength(0);
+  });
+
   it('accepts only HTTPS metadata and valid review decisions', async () => {
     const dto = Object.assign(new CreateKnowledgeReferenceDto(), { kind: 'pdf', title: '   ', url: 'http://example.org/a.pdf' });
     expect((await validate(dto)).map((error) => error.property)).toEqual(expect.arrayContaining(['title', 'url']));
@@ -149,5 +160,14 @@ describe('KnowledgeReferencesService', () => {
     expect((await validate(dto)).map((error) => error.property)).toContain('url');
     const review = Object.assign(new ReviewKnowledgeReferenceDto(), { decision: 'publish' });
     expect(await validate(review)).not.toHaveLength(0);
+  });
+
+  it('accepts video and repository references as metadata without approving them', async () => {
+    for (const kind of ['video', 'repository'] as const) {
+      const dto = Object.assign(new CreateKnowledgeReferenceDto(), { kind, title: 'Recurso', url: 'https://example.org/resource' });
+      expect(await validate(dto)).toHaveLength(0);
+      prisma.knowledgeReference.create.mockResolvedValueOnce({ status: 'pending', kind });
+      await expect(service.create(dto, 'admin')).resolves.toMatchObject({ status: 'pending', kind });
+    }
   });
 });

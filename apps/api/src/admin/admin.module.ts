@@ -13,6 +13,8 @@ import { KnowledgeReferencesService } from './knowledge-references.service';
 import { ReferenceConnectorController } from './reference-connector.controller';
 import { ReferenceConnectorGuard } from './reference-connector.guard';
 import { JobResearchPreflightService } from './job-research-preflight.service';
+import { KnowledgeIngestionController } from './knowledge-ingestion.controller';
+import { GuidedProjectsService } from './guided-projects.service';
 
 @Module({
   imports: [
@@ -23,8 +25,8 @@ import { JobResearchPreflightService } from './job-research-preflight.service';
     SubmissionsModule,
     forwardRef(() => AiModule),
   ],
-  controllers: [AdminController, ReferenceConnectorController],
-  providers: [AdminService, RunnerDiagnosticsService, RunnerDiagnosticsScheduler, KnowledgeReferencesService, ReferenceConnectorGuard, JobResearchPreflightService],
+  controllers: [AdminController, ReferenceConnectorController, KnowledgeIngestionController],
+  providers: [AdminService, RunnerDiagnosticsService, RunnerDiagnosticsScheduler, KnowledgeReferencesService, ReferenceConnectorGuard, JobResearchPreflightService, GuidedProjectsService],
   exports: [AdminService],
 })
 export class AdminModule {}

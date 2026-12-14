@@ -5,9 +5,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { AddOrgMemberDto, CreateOrganizationDto } from './dto/organizations.dto';
+import { AddOrgMemberDto, CreateOrganizationDto, UpdateOrganizationDto } from './dto/organizations.dto';
+import { AdminListQueryDto } from '../common/dto/admin-list-query.dto';
 
 /**
  * Fase 4 premium (desenho §5.2) — base técnica B2B, SÓ o enabler.
@@ -34,6 +35,20 @@ interface Actor {
 export class OrganizationsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async listAdmin({ page, limit, search }: AdminListQueryDto) {
+    const where: Prisma.OrganizationWhereInput = search?.trim()
+      ? { name: { contains: search.trim(), mode: 'insensitive' } } : {};
+    const [data, total] = await Promise.all([
+      this.prisma.organization.findMany({
+        where, skip: (page - 1) * limit, take: limit,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        select: { id: true, name: true, seats: true, companyId: true, _count: { select: { members: true } } },
+      }),
+      this.prisma.organization.count({ where }),
+    ]);
+    return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+  }
+
   async create(actor: Actor, dto: CreateOrganizationDto) {
     if (actor.role !== Role.admin) {
       throw new ForbiddenException('Só admin da plataforma cria organizações');
@@ -45,20 +60,45 @@ export class OrganizationsService {
       });
       if (!company) throw new NotFoundException('Empresa não encontrada');
     }
-    return this.prisma.organization.create({
-      data: { name: dto.name.trim(), seats: dto.seats, companyId: dto.companyId ?? null },
+    if (dto.name.trim().length < 2) throw new BadRequestException('Informe o nome da organização.');
+    return this.prisma.$transaction(async (tx) => {
+      const org = await tx.organization.create({
+        data: { name: dto.name.trim(), seats: dto.seats, companyId: dto.companyId ?? null },
+      });
+      await tx.adminAuditEvent.create({ data: {
+        adminId: actor.userId, action: 'organization.created', targetType: 'organization',
+        targetId: org.id, changedFields: ['name', 'seats'],
+      } });
+      return org;
     });
   }
 
-  private async getOrgOrThrow(orgId: string) {
-    const org = await this.prisma.organization.findUnique({ where: { id: orgId } });
+  async update(actor: Actor, orgId: string, dto: UpdateOrganizationDto) {
+    if (actor.role !== Role.admin) throw new ForbiddenException('Só admin da plataforma altera organizações');
+    if (dto.name.trim().length < 2) throw new BadRequestException('Informe o nome da organização.');
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${orgId}::uuid FOR UPDATE`;
+      await this.getOrgOrThrow(orgId, tx);
+      const used = await tx.orgMember.count({ where: { orgId } });
+      if (dto.seats < used) throw new ConflictException(`Há ${used} membros. Remova membros antes de reduzir as licenças.`);
+      const org = await tx.organization.update({ where: { id: orgId }, data: { name: dto.name.trim(), seats: dto.seats } });
+      await tx.adminAuditEvent.create({ data: {
+        adminId: actor.userId, action: 'organization.updated', targetType: 'organization',
+        targetId: orgId, changedFields: ['name', 'seats'],
+      } });
+      return org;
+    });
+  }
+
+  private async getOrgOrThrow(orgId: string, db: Pick<Prisma.TransactionClient, 'organization'> = this.prisma) {
+    const org = await db.organization.findUnique({ where: { id: orgId } });
     if (!org) throw new NotFoundException('Organização não encontrada');
     return org;
   }
 
-  private async assertCanManageMembers(actor: Actor, orgId: string): Promise<void> {
+  private async assertCanManageMembers(actor: Actor, orgId: string, db: Pick<Prisma.TransactionClient, 'orgMember'> = this.prisma): Promise<void> {
     if (actor.role === Role.admin) return;
-    const membership = await this.prisma.orgMember.findUnique({
+    const membership = await db.orgMember.findUnique({
       where: { orgId_userId: { orgId, userId: actor.userId } },
       select: { role: true },
     });
@@ -123,31 +163,40 @@ export class OrganizationsService {
   }
 
   async addMember(actor: Actor, orgId: string, dto: AddOrgMemberDto) {
-    const org = await this.getOrgOrThrow(orgId);
-    await this.assertCanManageMembers(actor, orgId);
     if (dto.role === 'admin' && actor.role !== Role.admin) {
       throw new ForbiddenException('Só admin da plataforma promove a admin da organização');
     }
     if (!dto.userId && !dto.email) {
       throw new BadRequestException('Informe userId ou email');
     }
-    const target = dto.userId
-      ? await this.prisma.user.findUnique({ where: { id: dto.userId }, select: { id: true } })
-      : await this.prisma.user.findUnique({ where: { email: dto.email }, select: { id: true } });
-    if (!target) throw new NotFoundException('Usuário não encontrado para o convite');
-    const existing = await this.prisma.orgMember.findUnique({
-      where: { orgId_userId: { orgId, userId: target.id } },
-      select: { id: true },
-    });
-    if (existing) throw new ConflictException('Usuário já é membro da organização');
-    const used = await this.prisma.orgMember.count({ where: { orgId } });
-    if (used >= org.seats) {
-      throw new ConflictException(
-        `Limite de licenças atingido (${used}/${org.seats}) — convite bloqueado`,
-      );
-    }
-    return this.prisma.orgMember.create({
-      data: { orgId, userId: target.id, role: dto.role ?? 'member' },
+    return this.prisma.$transaction(async (tx) => {
+      // O mesmo bloqueio protege novas adesões e reduções de licenças.
+      await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${orgId}::uuid FOR UPDATE`;
+      const org = await this.getOrgOrThrow(orgId, tx);
+      await this.assertCanManageMembers(actor, orgId, tx);
+      const target = dto.userId
+        ? await tx.user.findUnique({ where: { id: dto.userId }, select: { id: true } })
+        : await tx.user.findUnique({ where: { email: dto.email?.trim().toLowerCase() }, select: { id: true } });
+      if (!target) throw new NotFoundException('Usuário não encontrado para o convite');
+      const existing = await tx.orgMember.findUnique({
+        where: { orgId_userId: { orgId, userId: target.id } },
+        select: { id: true },
+      });
+      if (existing) throw new ConflictException('Usuário já é membro da organização');
+      const used = await tx.orgMember.count({ where: { orgId } });
+      if (used >= org.seats) {
+        throw new ConflictException(
+          `Limite de licenças atingido (${used}/${org.seats}) — convite bloqueado`,
+        );
+      }
+      const member = await tx.orgMember.create({
+        data: { orgId, userId: target.id, role: dto.role ?? 'member' },
+      });
+      await tx.adminAuditEvent.create({ data: {
+        adminId: actor.userId, action: 'organization.member.added', targetType: 'organization',
+        targetId: orgId, changedFields: ['members'],
+      } });
+      return member;
     });
   }
 
@@ -159,7 +208,13 @@ export class OrganizationsService {
       select: { id: true },
     });
     if (!membership) throw new NotFoundException('Membro não encontrado');
-    await this.prisma.orgMember.delete({ where: { id: membership.id } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.orgMember.delete({ where: { id: membership.id } });
+      await tx.adminAuditEvent.create({ data: {
+        adminId: actor.userId, action: 'organization.member.removed', targetType: 'organization',
+        targetId: orgId, changedFields: ['members'],
+      } });
+    });
   }
 
   async leave(userId: string, orgId: string) {

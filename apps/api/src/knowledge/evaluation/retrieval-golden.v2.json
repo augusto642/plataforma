@@ -1,0 +1,67 @@
+{
+  "version": 2,
+  "retrievalVersion": "lexical-topic-graph-v1",
+  "description": "Conjunto curado para avaliar recuperação de lições aprovadas do acervo Nexus Python.",
+  "cases": [
+    {
+      "id": "python-function-return",
+      "query": "Como devolver o resultado de uma função sem apenas imprimir?",
+      "topics": ["funcoes"],
+      "relevantLessonIds": ["nexus-python-zero/v1/funcoes"]
+    },
+    {
+      "id": "python-numeric-string",
+      "query": "Como converter texto numérico inteiro e conferir o tipo antes de operar?",
+      "topics": ["entrada-e-strings"],
+      "relevantLessonIds": ["nexus-python-zero/v1/funcoes"]
+    },
+    {
+      "id": "python-loop-accumulator",
+      "query": "Por que não reinicializar o acumulador dentro do for ao percorrer listas?",
+      "topics": ["loops", "listas"],
+      "relevantLessonIds": ["nexus-python-zero/v1/repeticoes"]
+    },
+    {
+      "id": "python-condition-boundaries",
+      "query": "Como organizar if elif e else para validar limites inclusivos e exclusivos?",
+      "topics": ["condicionais"],
+      "relevantLessonIds": ["nexus-python-zero/v1/decisoes"]
+    },
+    {
+      "id": "python-dictionary-conversion",
+      "query": "Como consultar chaves de dicionário e tratar ValueError numa conversão segura?",
+      "topics": ["dicionarios"],
+      "relevantLessonIds": ["nexus-python-zero/v1/estruturas"]
+    },
+    {
+      "id": "python-variable-comparison",
+      "query": "Qual a diferença entre atribuir com igual e comparar com dois iguais?",
+      "topics": ["saida-e-variaveis"],
+      "relevantLessonIds": ["nexus-python-zero/v1/variaveis"]
+    },
+    {
+      "id": "python-strip-preserves-internal-spaces",
+      "query": "Como remover espaços nas extremidades de uma string sem modificar os espaços internos?",
+      "topics": ["entrada-e-strings"],
+      "relevantLessonIds": ["nexus-python-zero/v1/funcoes"]
+    },
+    {
+      "id": "python-empty-list",
+      "query": "Como conferir o comportamento de um laço quando a lista está vazia?",
+      "topics": ["loops", "listas"],
+      "relevantLessonIds": ["nexus-python-zero/v1/repeticoes"]
+    },
+    {
+      "id": "python-list-selection",
+      "query": "Como criar uma lista com elementos selecionados sem alterar a entrada original?",
+      "topics": ["listas"],
+      "relevantLessonIds": ["nexus-python-zero/v1/repeticoes"]
+    },
+    {
+      "id": "python-explicit-return",
+      "query": "Por que uma função sem return explícito devolve None?",
+      "topics": ["funcoes"],
+      "relevantLessonIds": ["nexus-python-zero/v1/funcoes"]
+    }
+  ]
+}

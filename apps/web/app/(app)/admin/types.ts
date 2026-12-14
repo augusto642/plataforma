@@ -11,13 +11,20 @@ export type AdminTab =
   | 'users'
   | 'instructors'
   | 'courses'
+  | 'activities'
+  | 'tracks'
+  | 'certificates'
+  | 'organizations'
+  | 'billing'
+  | 'community'
+  | 'contacts'
   | 'aiRooms'
   | 'system'
   | 'audit'
   | 'knowledge';
 
 export type AdminRole = 'student' | 'instructor' | 'admin';
-export type AdminPlan = 'free' | 'pro';
+export type AdminPlan = 'free' | 'pro' | 'career';
 
 /** Linha de GET /admin/users (AdminService.getUsers). */
 export interface AdminUserRow {

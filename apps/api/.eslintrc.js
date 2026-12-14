@@ -18,7 +18,7 @@ module.exports = {
     // keep rules tolerant so `pnpm --filter @plataforma/api lint` stays green
     // while remaining production edits are performed by their owning agents.
     '@typescript-eslint/no-explicit-any': 'off',
-    '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+    '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
     '@typescript-eslint/no-empty-function': 'off',
     '@typescript-eslint/no-empty-object-type': 'off',
     '@typescript-eslint/ban-types': 'off',

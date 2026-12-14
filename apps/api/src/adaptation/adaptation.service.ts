@@ -39,6 +39,17 @@ export interface RemediationView {
   fragileConcepts: FragileConcept[];
 }
 
+export interface DueReviewView {
+  activityId: string;
+  activityTitle: string;
+  courseId: string;
+  courseTitle: string;
+  courseSlug: string;
+  conceptTags: string[];
+  dueAt: Date;
+  intervalDays: number;
+}
+
 const ACTIVITY_SELECT = {
   id: true,
   slug: true,
@@ -236,5 +247,46 @@ export class AdaptationService {
     });
 
     return { threshold: REMEDIATION_FAILURE_THRESHOLD, fragileConcepts };
+  }
+
+  async getDueReviews(userId: string, limit = 20): Promise<{ total: number; items: DueReviewView[] }> {
+    const now = new Date();
+    const [total, states] = await Promise.all([
+      this.prisma.activityReviewState.count({
+        where: { userId, dueAt: { lte: now } },
+      }),
+      this.prisma.activityReviewState.findMany({
+        where: { userId, dueAt: { lte: now } },
+        orderBy: [{ dueAt: 'asc' }, { activityId: 'asc' }],
+        take: Math.max(1, Math.min(limit, 50)),
+        select: {
+          dueAt: true,
+          intervalDays: true,
+          activity: {
+            select: {
+              id: true,
+              title: true,
+              conceptTags: true,
+              courseId: true,
+              course: { select: { title: true, slug: true } },
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      total,
+      items: states.map((state) => ({
+        activityId: state.activity.id,
+        activityTitle: state.activity.title,
+        courseId: state.activity.courseId,
+        courseTitle: state.activity.course.title,
+        courseSlug: state.activity.course.slug,
+        conceptTags: state.activity.conceptTags,
+        dueAt: state.dueAt,
+        intervalDays: state.intervalDays,
+      })),
+    };
   }
 }

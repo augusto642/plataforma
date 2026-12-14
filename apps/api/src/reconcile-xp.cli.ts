@@ -41,7 +41,7 @@ async function main(): Promise<void> {
     } else {
       for (const d of report.divergences) {
         console.log(
-          `- ${d.email} (${d.userId}): actual=${d.actualXp} expected=${d.expectedXp} delta=${d.delta}`,
+          `- ${d.userId}: actual=${d.actualXp} expected=${d.expectedXp} delta=${d.delta}`,
         );
       }
       if (fix) {

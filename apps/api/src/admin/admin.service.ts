@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -15,6 +16,7 @@ import { AiTutorFeedbackService } from '../ai/ai-tutor-feedback.service';
 import { AdminMetricsResponseDto } from './dto/admin-metrics.dto';
 import { CreateInstructorDto } from './dto/create-instructor.dto';
 import { AiQueueControlDto } from './dto/ai-queue-control.dto';
+import { AdminListQueryDto } from '../common/dto/admin-list-query.dto';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -36,6 +38,25 @@ export class AdminService {
     private readonly aiUsage: AiUsageService,
     private readonly aiTutorFeedback: AiTutorFeedbackService,
   ) {}
+
+  async listContactMessages({ page, limit, search }: AdminListQueryDto) {
+    const term = search?.trim();
+    const where: Prisma.ContactMessageWhereInput = term ? {
+      OR: [
+        { name: { contains: term, mode: 'insensitive' } },
+        { email: { contains: term, mode: 'insensitive' } },
+      ],
+    } : {};
+    const [data, total] = await Promise.all([
+      this.prisma.contactMessage.findMany({
+        where, skip: (page - 1) * limit, take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        select: { id: true, name: true, email: true, message: true, createdAt: true },
+      }),
+      this.prisma.contactMessage.count({ where }),
+    ]);
+    return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+  }
 
   async getUsers(options: GetUsersQueryOptions = {}) {
     const page = Math.max(1, options.page ?? 1);
@@ -119,6 +140,9 @@ export class AdminService {
   }
 
   async updateUserRole(id: string, role: Role, adminId: string) {
+    if (id === adminId && role !== Role.admin) {
+      throw new BadRequestException('Você não pode remover seu próprio acesso administrativo. Solicite a alteração a outro administrador.');
+    }
     const updated = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.user.findUnique({
         where: { id },
@@ -253,7 +277,7 @@ export class AdminService {
         },
       });
 
-      this.logger.log(`Created instructor account: ${user.email} (${user.id})`);
+      this.logger.log(`Created instructor account: ${user.id}`);
       return {
         ...user,
         generatedPassword: dto.password ? undefined : rawPassword,

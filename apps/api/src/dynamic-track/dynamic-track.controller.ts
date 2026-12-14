@@ -12,6 +12,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
@@ -22,6 +23,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { DynamicTrackService } from './dynamic-track.service';
 import { SkillEvidenceService } from './skill-evidence.service';
+import { RecommendationsService } from './recommendations.service';
+import { PersonalizedPlanService } from './personalized-plan.service';
 import { LearningProfileDto } from './learning-profile.dto';
 
 @Controller('dynamic-track')
@@ -30,7 +33,21 @@ export class DynamicTrackController {
   constructor(
     private readonly dynamicTrack: DynamicTrackService,
     private readonly skillEvidence: SkillEvidenceService,
+    private readonly recommendations: RecommendationsService,
+    private readonly personalizedPlan: PersonalizedPlanService,
   ) {}
+
+  @Get('me/plan')
+  @Header('Cache-Control', 'no-store')
+  getPlan(@CurrentUser() user: JwtPayload, @Query('track') track?: string) {
+    return this.personalizedPlan.forUser(user.sub, track);
+  }
+
+  @Get('me/recommendations')
+  @Header('Cache-Control', 'no-store')
+  getRecommendations(@CurrentUser() user: JwtPayload) {
+    return this.recommendations.forUser(user.sub);
+  }
 
   @Get('me/skill-goals')
   @Header('Cache-Control', 'no-store')

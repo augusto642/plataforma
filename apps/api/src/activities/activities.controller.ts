@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -58,6 +59,7 @@ export class ActivitiesController {
   }
 
   @Get()
+  @Header('Cache-Control', 'no-store')
   async findByCourse(
     @Query('courseId') courseId: string,
     @Query('conceptTag') conceptTag: string | undefined,
@@ -95,6 +97,7 @@ export class ActivitiesController {
   }
 
   @Get(':id')
+  @Header('Cache-Control', 'no-store')
   async findById(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,

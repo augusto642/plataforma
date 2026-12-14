@@ -31,6 +31,7 @@ describe('ActivitiesService', () => {
       create: jest.fn(),
       aggregate: jest.fn(),
     },
+    trackInvestigation: { findUnique: jest.fn() },
     enrollment: {
       findMany: jest.fn(),
     },
@@ -184,6 +185,38 @@ describe('ActivitiesService', () => {
       await expect(service.findById('missing')).rejects.toBeInstanceOf(
         NotFoundException,
       );
+    });
+
+    it('seleciona orientação pelo perfil do próprio aluno sem expor testes ocultos', async () => {
+      mockPrismaService.activity.findUnique.mockResolvedValue({
+        ...storedActivity, lessonPayload: { personalizedGuidance: [
+          { level: 'junior', careerGoals: ['backend'], text: 'Pense em uma API.' },
+          { level: 'beginner', careerGoals: [], text: 'Comece pelo básico.' },
+        ] },
+      });
+      mockPrismaService.trackInvestigation.findUnique.mockResolvedValue({
+        profileSnapshot: { expLevel: 'junior', careerGoals: ['backend'] },
+      });
+      const result = await service.findById('activity-1', 'student', 'student-1');
+      expect(mockPrismaService.trackInvestigation.findUnique).toHaveBeenCalledWith({
+        where: { userId: 'student-1' }, select: { profileSnapshot: true },
+      });
+      expect(result.personalizedGuidance?.text).toBe('Pense em uma API.');
+      expect(result).not.toHaveProperty('hiddenTests');
+      mockPrismaService.trackInvestigation.findUnique.mockResolvedValue({ profileSnapshot: { expLevel: 'beginner' } });
+      expect((await service.findById('activity-1', 'student', 'student-2')).personalizedGuidance?.text).toBe('Comece pelo básico.');
+    });
+
+    it('aplica a mesma orientação na listagem de atividades do curso', async () => {
+      mockPrismaService.activity.findMany.mockResolvedValue([{
+        ...storedActivity, lessonPayload: { personalizedGuidance: [
+          { level: 'junior', careerGoals: [], text: 'Pratique uma parte por vez.' },
+        ] },
+      }]);
+      mockPrismaService.trackInvestigation.findUnique.mockResolvedValue({ profileSnapshot: { expLevel: 'junior' } });
+      const result = await service.findByCourse('course-1', 'student', 'student-1');
+      expect(result[0].personalizedGuidance?.text).toBe('Pratique uma parte por vez.');
+      expect(result[0]).not.toHaveProperty('hiddenTests');
     });
   });
 

@@ -403,6 +403,30 @@ test('rodada 3 — toUuidOrNull: admin:<uuid> vira uuid, ator de arquivo vira nu
   assert.equal(toUuidOrNull(null), null);
 });
 
+test('importação KMS preserva Markdown, relações e procedência imutáveis por versão', async () => {
+  const { kmsVersionPayloadOf, kmsVersionPayloadsEqual } = await import('../../scripts/import-knowledge.mjs');
+  const payload = kmsVersionPayloadOf({
+    version: 2,
+    status: 'active',
+    summary: 'Resumo',
+    contentMarkdown: '# Conteúdo',
+    baseVersion: 1,
+    linkedSlugs: ['funcoes'],
+    relations: [{ slug: 'funcoes', type: 'prerequisite' }],
+    reviewNote: null,
+    provenance: { sourceReference: 'manual-python', license: 'licença confirmada' },
+    keyExamples: [],
+    contributions: [{ kind: 'admin', adminId: 'admin-1' }],
+    marketContext: [],
+    createdAt: '2026-12-12T00:00:00.000Z',
+  });
+  assert.deepEqual(payload.relations, [{ slug: 'funcoes', type: 'prerequisite' }]);
+  assert.deepEqual(payload.provenance, { sourceReference: 'manual-python', license: 'licença confirmada' });
+  assert.equal(payload.contentMarkdown, '# Conteúdo');
+  assert.equal(kmsVersionPayloadsEqual(payload, payload), true);
+  assert.equal(kmsVersionPayloadsEqual({ ...payload, provenance: { license: 'outra' } }, payload), false);
+});
+
 test('backfill CLI: árvore vazia prova 0 entradas (dry-run default)', () => {
   const content = kmsTree({});
   const out = execFileSync('node', ['scripts/kms-backfill.mjs', '--content', content], { cwd: fileURLToPath(new URL('../..', import.meta.url)), encoding: 'utf8' });

@@ -12,8 +12,8 @@ export class JobResearchPreflightService {
     private readonly prisma: PrismaService,
   ) {}
 
-  getStatus() {
-    const sources = this.jobs.configuredSources();
+  async getStatus() {
+    const sources = await this.jobs.configuredSources();
     const budget = Number(this.config.get<string>('JOB_RESEARCH_DAILY_BUDGET', '0'));
     const validBudget = Number.isSafeInteger(budget) && budget >= 0;
     return {
@@ -24,7 +24,7 @@ export class JobResearchPreflightService {
   }
 
   async runDiagnostic(adminId: string) {
-    if (!this.getStatus().enabled) {
+    if (!(await this.getStatus()).enabled) {
       throw new BadRequestException('Configure uma fonte e um orçamento diário antes de executar o diagnóstico.');
     }
     const id = randomUUID();

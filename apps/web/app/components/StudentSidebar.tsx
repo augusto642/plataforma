@@ -83,6 +83,23 @@ export function StudentSidebar() {
           icon: 'grid_view',
         },
         {
+          name: 'Conhecimento',
+          href: '/conhecimento',
+          icon: 'menu_book',
+        },
+        {
+          name: 'Explorar Trilhas',
+          href: '/trilhas',
+          icon: 'route',
+          exact: true,
+        },
+        {
+          name: 'Minha Jornada',
+          href: '/trilha',
+          icon: 'timeline',
+          exact: true,
+        },
+        {
           name: 'Trilha Inteligente',
           href: '/trilha/sugerida',
           icon: 'auto_awesome',

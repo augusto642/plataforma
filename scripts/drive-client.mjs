@@ -115,6 +115,21 @@ export function createDriveClient(credentials) {
     }
     return acceptJson ? res.json() : res;
   }
+  async function saveResponse(res, destPath, expectedSize, maxBytes) {
+    let bytes = 0;
+    const counter = new Transform({
+      transform(chunk, _encoding, callback) {
+        bytes += chunk.length;
+        if (bytes > maxBytes) callback(new Error('download excede o limite permitido'));
+        else callback(null, chunk);
+      },
+    });
+    await pipeline(Readable.fromWeb(res.body), counter, createWriteStream(destPath));
+    if (expectedSize !== undefined && expectedSize !== null && Number(expectedSize) !== bytes) {
+      throw new Error(`download incompleto: esperado ${expectedSize} bytes, recebidos ${bytes}`);
+    }
+    return destPath;
+  }
   return {
     /** Prova de autenticação sem expor nada: true se o token foi emitido. */
     async checkAuth() {
@@ -125,7 +140,10 @@ export function createDriveClient(credentials) {
       const fields = 'id,name,mimeType,size,md5Checksum,modifiedTime,trashed';
       return api(`/files/${encodeURIComponent(fileId)}?fields=${fields}&supportsAllDrives=true`);
     },
-    async downloadFile(fileId, destPath, expectedSize) {
+    async downloadFile(fileId, destPath, expectedSize, { maxBytes = Infinity } = {}) {
+      if (!(maxBytes > 0) || (expectedSize != null && Number(expectedSize) > maxBytes)) {
+        throw new Error('download excede o limite permitido');
+      }
       const res = await api(`/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { acceptJson: false });
       // Node 24: o fetch global devolve um web ReadableStream (sem .on/.pipe).
       // pipeline() converte via fromWeb, propaga erro de qualquer ponta e
@@ -133,15 +151,13 @@ export function createDriveClient(credentials) {
       // vídeo), nunca 'error' sem handler que derruba o processo. O bug
       // anterior (res.body.on + handler preso depois do throw) travou a
       // rodada de teste no primeiro vídeo com ENOENT após o cleanup.
-      let bytes = 0;
-      const counter = new Transform({
-        transform(chunk, _encoding, callback) { bytes += chunk.length; callback(null, chunk); },
-      });
-      await pipeline(Readable.fromWeb(res.body), counter, createWriteStream(destPath));
-      if (expectedSize !== undefined && expectedSize !== null && Number(expectedSize) !== bytes) {
-        throw new Error(`download incompleto de ${fileId}: esperado ${expectedSize} bytes, recebidos ${bytes}`);
-      }
-      return destPath;
+      return saveResponse(res, destPath, expectedSize, maxBytes);
+    },
+    async exportDocumentText(fileId, destPath, { maxBytes }) {
+      if (!(maxBytes > 0) || !Number.isFinite(maxBytes)) throw new Error('limite de exportação inválido');
+      const params = new URLSearchParams({ mimeType: 'text/plain' });
+      const res = await api(`/files/${encodeURIComponent(fileId)}/export?${params}`, { acceptJson: false });
+      return saveResponse(res, destPath, null, maxBytes);
     },
     async listFiles({ q, pageSize = 100 } = {}) {
       const out = [];

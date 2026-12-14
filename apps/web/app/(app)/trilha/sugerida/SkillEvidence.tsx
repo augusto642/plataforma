@@ -3,9 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '../../../lib/apiClient';
+import { KnowledgeContext } from '../../ide/components/KnowledgeContext';
+import { CuratedReferences } from '../../ide/components/CuratedReferences';
 
 type Goal = {
   signal: { skill: string };
+  knowledgeTopics: string[];
   excludedReason: string | null;
   practice: null | {
     id: string;
@@ -13,6 +16,7 @@ type Goal = {
     title: string;
     objective: string;
     criterion: string;
+    concepts: string[];
   };
 };
 type Evidence = {
@@ -48,6 +52,18 @@ type Challenge = {
   starterCode: string;
   maxScore: number;
 };
+
+export function SkillPractice({ signal, practice }: { signal: Goal['signal']; practice: NonNullable<Goal['practice']> }) {
+  return <>
+    <p>Objetivo: {practice.objective}</p>
+    <p>Critério: {practice.criterion}</p>
+    <Link className="text-[#996DFF] hover:underline" href={`/ide?course=${encodeURIComponent(practice.courseId)}&activity=${encodeURIComponent(practice.id)}`}>
+      Praticar: {practice.title}
+    </Link>
+    <KnowledgeContext topics={practice.concepts} title={`Conhecimento relacionado a ${signal.skill}`} />
+    <CuratedReferences topics={practice.concepts} />
+  </>;
+}
 
 function TransferAssessment({ item, onResult }: { item: Evidence; onResult: (result: TransferResult) => void }) {
   const [challenge, setChallenge] = useState<Challenge | null>(null);
@@ -216,20 +232,21 @@ export function SkillEvidence() {
       {goals.filter(({ practice }) => practice).map(({ signal, practice }) => (
         <div key={signal.skill} className="rounded-xl border border-zinc-800 p-3">
           <strong>{signal.skill}</strong>
-          {practice ? <>
-            <p>Objetivo: {practice.objective}</p>
-            <p>Critério: {practice.criterion}</p>
-            <Link className="text-[#996DFF] hover:underline" href={`/ide?course=${encodeURIComponent(practice.courseId)}&activity=${encodeURIComponent(practice.id)}`}>
-              Praticar: {practice.title}
-            </Link>
-          </> : null}
+          {practice ? <SkillPractice signal={signal} practice={practice} /> : null}
         </div>
       ))}
       {goals.length > 0 && !goals.some(({ practice }) => practice) && <p>Nenhuma recomendação com prática avaliada disponível neste percurso.</p>}
       {goals.some(({ practice }) => !practice) && <div>
         <h4 className="font-bold">Sinais observados sem recomendação de prática</h4>
-        {goals.filter(({ practice }) => !practice).map(({ signal, excludedReason }) => (
-          <p key={signal.skill}>{signal.skill}: {excludedReason}</p>
+        {goals.filter(({ practice }) => !practice).map(({ signal, excludedReason, knowledgeTopics }) => (
+          <div key={signal.skill}>
+            <p>{signal.skill}: {excludedReason}</p>
+            {knowledgeTopics?.length > 0 && <KnowledgeContext
+              topics={knowledgeTopics}
+              title={`Conhecimento relacionado a ${signal.skill}`}
+            />}
+            {knowledgeTopics?.length > 0 && <CuratedReferences topics={knowledgeTopics} />}
+          </div>
         ))}
       </div>}
       <h3 className="font-bold uppercase">Meu portfólio privado</h3>

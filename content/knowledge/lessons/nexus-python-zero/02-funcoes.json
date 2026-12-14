@@ -1,0 +1,36 @@
+{
+  "id": "nexus-python-zero/v1/funcoes",
+  "courseSlug": "logica-python-do-zero",
+  "courseName": "Nexus Code — Python do zero (conteúdo autoral)",
+  "lessonTitle": "Funções, textos e conversões",
+  "summary": "Uma função definida com def recebe valores pelos parâmetros. Seu corpo é indentado; return devolve um resultado e encerra a chamada. Sem retorno explícito, o resultado é None: imprimir não substitui devolver. Métodos como strip produzem uma nova string sem espaços nas extremidades, preservando espaços internos. int converte um texto numérico inteiro; antes de operar, identifique o tipo recebido e o tipo esperado. Separe transformação de dados de exibição.",
+  "topics": [
+    "funcoes",
+    "entrada-e-strings",
+    "operadores"
+  ],
+  "prerequisites": [
+    "saida-e-variaveis"
+  ],
+  "keyExamples": [
+    "def triplo(numero):\n    return numero * 3",
+    "cidade = '  Porto Alegre  '; limpa = cidade.strip()"
+  ],
+  "difficulty": "beginner",
+  "reviewStatus": "approved",
+  "extractedAt": "2026-12-09T00:00:00.000Z",
+  "extractorVersion": "nexus-original@1",
+  "source": {
+    "type": "original",
+    "author": "Nexus Code — autoria assistida por IA",
+    "documentId": "nexus-python-zero:v1:funcoes",
+    "courseName": "Nexus Code — Python do zero",
+    "lessonTitle": "Funções, textos e conversões"
+  },
+  "review": {
+    "method": "automated-technical-with-operator-authorization",
+    "humanPedagogicalReview": false,
+    "approvedBy": "bf91186c-1b9b-4208-8adc-14df123226b2",
+    "approvedAt": "2026-12-09T15:26:38.772Z"
+  }
+}

@@ -1,25 +1,25 @@
 import { JobResearchPreflightService } from './job-research-preflight.service';
 
 describe('job research preflight', () => {
-  it('reports configuration only, without returning provider credentials', () => {
+  it('reports configuration only, without returning provider credentials', async () => {
     const service = new JobResearchPreflightService(
       { configuredSources: () => ({ adzuna: true, tavily: false }) } as never,
       { get: () => '5' } as never,
       {} as never,
     );
-    expect(service.getStatus()).toEqual({
+    expect(await service.getStatus()).toEqual({
       sources: { adzuna: true, tavily: false }, dailyBudget: 5, enabled: true,
     });
   });
 
-  it('reports disabled for an invalid budget or absent sources', () => {
+  it('reports disabled for an invalid budget or absent sources', async () => {
     const jobs = { configuredSources: () => ({ adzuna: false, tavily: false }) };
     const invalid = new JobResearchPreflightService(jobs as never, { get: () => 'invalid' } as never, {} as never);
-    expect(invalid.getStatus()).toEqual({
+    expect(await invalid.getStatus()).toEqual({
       sources: { adzuna: false, tavily: false }, dailyBudget: null, enabled: false,
     });
     const noSources = new JobResearchPreflightService(jobs as never, { get: () => '5' } as never, {} as never);
-    expect(noSources.getStatus().enabled).toBe(false);
+    expect((await noSources.getStatus()).enabled).toBe(false);
   });
 
   it('audits a manual diagnostic without storing returned documents', async () => {

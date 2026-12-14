@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 
 import React, { useEffect, useRef, useState } from 'react';
 import { UserProfile } from '../types';
@@ -136,10 +137,12 @@ export function ProfileHeader({ profile, onShare, onEdit }: ProfileHeaderProps) 
             <div className="relative h-28 w-28 sm:h-32 sm:w-32 shrink-0 rounded-2xl border-2 border-[#8257E5]/60 bg-[#070A12] p-1 shadow-2xl shadow-black/70">
               <div className="relative h-full w-full overflow-hidden rounded-xl bg-[#121829] flex items-center justify-center">
                 {safeAvatarUrl && !avatarError ? (
-                  <img
+                  <Image
                     key={safeAvatarUrl}
                     src={safeAvatarUrl}
                     alt={profile.name}
+                    fill
+                    unoptimized
                     onError={() => setAvatarError(true)}
                     className="h-full w-full object-cover"
                   />

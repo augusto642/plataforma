@@ -7,6 +7,7 @@
  * nenhum consumidor: muda o ambiente, muda o destino da chamada.
  */
 import { LlmClient, LlmQuotaExceededError, LlmQuotaUnavailableError, LlmRequestError } from './llm-client';
+import { PipelineBudgetService } from './llm/pipeline-budget.service';
 
 const fetchMock = jest.fn();
 const originalFetch = global.fetch;
@@ -65,6 +66,59 @@ function openAiOk(text = 'Resposta OpenAI-compatível') {
     usage: { prompt_tokens: 5, completion_tokens: 7, total_tokens: 12 },
   });
 }
+
+describe('LlmClient — orçamento transacional do conhecimento', () => {
+  function setup(values: Record<string, string> = { AI_API_KEY: 'test-key' }) {
+    const config = makeConfig(values);
+    const budget = new PipelineBudgetService(makePrisma(), config);
+    const reserve = jest.spyOn(budget, 'reserve').mockResolvedValue('reservation-1');
+    const finish = jest.spyOn(budget, 'finish').mockResolvedValue(undefined);
+    return { client: new LlmClient(config, undefined, undefined, undefined, budget), reserve, finish };
+  }
+
+  it.each(['knowledge-summarize', 'knowledge-track-generate'])('%s bloqueia antes do HTTP quando a reserva falha', async (purpose) => {
+    const { client, reserve } = setup();
+    reserve.mockRejectedValue(new Error('orçamento indisponível'));
+    await expect(client.complete({ purpose, messages: [{ role: 'user', content: 'resuma' }] })).rejects.toThrow('orçamento indisponível');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['gemini', 'openai'])('contabiliza cada tentativa HTTP do provedor %s', async (provider) => {
+    const { client, reserve, finish } = setup(provider === 'gemini'
+      ? { AI_API_KEY: 'test-key' }
+      : { AI_PROVIDER: 'openai-compatible', AI_OPENAI_BASE_URL: 'http://localhost:11434/v1', AI_MODEL: 'local-model' });
+    reserve.mockResolvedValueOnce('reservation-1').mockResolvedValueOnce('reservation-2');
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 503, text: async () => 'unavailable' })
+      .mockResolvedValueOnce(provider === 'gemini' ? geminiOk() : openAiOk());
+    await client.complete({ purpose: 'knowledge-summarize', messages: [{ role: 'user', content: 'resuma' }] });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(reserve).toHaveBeenCalledTimes(2);
+    expect(finish.mock.calls).toEqual([['reservation-1', 'error'], ['reservation-2', 'success']]);
+  });
+
+  it('chat comum não consome o orçamento do conhecimento', async () => {
+    const { client, reserve } = setup();
+    fetchMock.mockResolvedValue(geminiOk());
+    await client.complete({ purpose: 'chat', messages: [{ role: 'user', content: 'oi' }] });
+    expect(reserve).not.toHaveBeenCalled();
+  });
+
+  it.each(['gemini', 'openai'])('cancelamento do stream %s finaliza a reserva', async (provider) => {
+    const { client, reserve, finish } = setup(provider === 'gemini'
+      ? { AI_API_KEY: 'test-key' }
+      : { AI_PROVIDER: 'openai-compatible', AI_OPENAI_BASE_URL: 'http://localhost:11434/v1', AI_MODEL: 'local-model' });
+    const event = provider === 'gemini'
+      ? { candidates: [{ content: { parts: [{ text: 'trecho' }] } }] }
+      : { choices: [{ delta: { content: 'trecho' } }] };
+    fetchMock.mockResolvedValue(new Response(`data: ${JSON.stringify(event)}\n\n`));
+    for await (const delta of client.stream({ purpose: 'knowledge-summarize', messages: [{ role: 'user', content: 'resuma' }] })) {
+      expect(delta).toBe('trecho');
+      break;
+    }
+    expect(reserve).toHaveBeenCalledTimes(1);
+    expect(finish).toHaveBeenCalledWith('reservation-1', 'cancelled');
+  });
+});
 
 describe('LlmClient — resolução de provedor por configuração', () => {
   it('salas usam apenas modelos declarados na allowlist e o modelo escolhido chega ao provedor', async () => {
@@ -299,12 +353,12 @@ describe('LlmClient — cota integrada', () => {
     const usage = makeUsage({ ok: false, used: 200, limit: 200 });
     const client = new LlmClient(makeConfig({ AI_API_KEY: 'AIza-x' }), usage, makePrisma('pro'));
     const collect = async () => {
-      for await (const _delta of client.stream({
+      for await (const delta of client.stream({
         messages: [{ role: 'user', content: 'oi' }],
         userId: 'user-4',
         purpose: 'chat-stream',
       })) {
-        // nunca chega aqui
+        throw new Error(`unexpected stream delta: ${delta}`);
       }
     };
     await expect(collect()).rejects.toBeInstanceOf(LlmQuotaExceededError);
@@ -337,12 +391,12 @@ describe('LlmClient — evento de bloqueio (ai_llm_blocked, consolidação 22+23
     const usage = makeUsage({ ok: false, used: 200, limit: 200 });
     const client = new LlmClient(makeConfig({ AI_API_KEY: 'AIza-x' }), usage, makePrisma('pro'));
     const collect = async () => {
-      for await (const _delta of client.stream({
+      for await (const delta of client.stream({
         messages: [{ role: 'user', content: 'oi' }],
         userId: 'user-4',
         purpose: 'chat-stream',
       })) {
-        // nunca chega aqui
+        throw new Error(`unexpected stream delta: ${delta}`);
       }
     };
     await expect(collect()).rejects.toBeInstanceOf(LlmQuotaExceededError);

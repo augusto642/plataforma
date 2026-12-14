@@ -1,8 +1,8 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, IsUrl, Matches, MaxLength } from 'class-validator';
 
 export class CreateKnowledgeReferenceDto {
-  @IsIn(['job', 'course', 'book', 'pdf'])
-  kind!: 'job' | 'course' | 'book' | 'pdf';
+  @IsIn(['job', 'course', 'book', 'pdf', 'video', 'repository'])
+  kind!: 'job' | 'course' | 'book' | 'pdf' | 'video' | 'repository';
 
   @IsString()
   @IsNotEmpty()
@@ -41,4 +41,9 @@ export class PublishKnowledgeReferenceDto {
 
   @IsBoolean()
   licenseReviewed!: boolean;
+}
+
+export class InspectKnowledgeReferenceDto {
+  @IsBoolean()
+  contentProcessingAuthorized!: boolean;
 }

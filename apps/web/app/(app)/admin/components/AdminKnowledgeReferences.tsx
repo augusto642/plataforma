@@ -2,8 +2,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { API_BASE, apiFetch } from '../../../lib/apiClient';
+import { AdminRepositoryResearch } from './AdminRepositoryResearch';
+import { AdminGuidedProjectForm } from './AdminGuidedProjectForm';
 
-type Kind = 'job' | 'course' | 'book' | 'pdf';
+type Kind = 'job' | 'course' | 'book' | 'pdf' | 'video' | 'repository';
 interface Reference {
   id: string;
   kind: Kind;
@@ -22,8 +24,11 @@ interface CurationCandidate {
   reference: Reference;
   createdAt: string;
 }
+type SourceAnalysis =
+  | { type: 'repository'; data: { fullName: string; license: string | null; archived: boolean; commit: string; languages: Array<{ name: string; bytes: number }>; rootEntries: Array<{ name: string; type: string }>; rootEntriesTruncated: boolean; manifest?: { path: string; recognizedDependencies: string[] } } }
+  | { type: 'video'; data: { video: { title: string; channelTitle: string; duration?: string; captionAvailable?: boolean; license?: string }; tags: string[]; note: string } };
 
-const kindLabels: Record<Kind, string> = { job: 'Vaga', course: 'Curso', book: 'Livro', pdf: 'PDF' };
+const kindLabels: Record<Kind, string> = { job: 'Vaga', course: 'Curso', book: 'Livro', pdf: 'PDF', video: 'Vídeo', repository: 'Repositório' };
 const statusLabels = { pending: 'Pendente', approved: 'Aprovada', rejected: 'Rejeitada' };
 
 async function readResponse(response: Response) {
@@ -51,6 +56,8 @@ export function AdminKnowledgeReferences() {
   const [candidateError, setCandidateError] = useState<string | null>(null);
   const [candidateLoading, setCandidateLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  const [analysis, setAnalysis] = useState<{ candidateId: string; id: string; sourceAnalysis: SourceAnalysis } | null>(null);
+  const [projectCandidate, setProjectCandidate] = useState<string | null>(null);
   const candidateRequestId = useRef(0);
 
   const load = useCallback(async () => {
@@ -220,6 +227,24 @@ export function AdminKnowledgeReferences() {
     }
   }
 
+  async function inspectCandidate(candidate: CurationCandidate) {
+    const contentProcessingAuthorized = candidate.reference.kind === 'repository' && window.confirm(
+      'Você verificou que pode analisar o package.json deste repositório? Confirmar lê o manifesto localmente para identificar dependências conhecidas; cancelar analisa apenas metadados públicos. O conteúdo não é enviado à IA.',
+    );
+    setBusy(true);
+    setCandidateError(null);
+    setAnalysis(null);
+    try {
+      const result = await readResponse(await apiFetch(`${API_BASE}/admin/knowledge/curation-candidates/${candidate.id}/inspect`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contentProcessingAuthorized }),
+      })) as { id: string; sourceAnalysis: SourceAnalysis };
+      setAnalysis({ candidateId: candidate.id, ...result });
+    } catch (err) {
+      setCandidateError(err instanceof Error ? err.message : 'Não foi possível analisar os metadados.');
+    } finally { setBusy(false); }
+  }
+
   const fieldClass = 'w-full rounded-lg border border-[#3f3f46] bg-[#09090b] p-2 text-sm text-white';
   return (
     <section className="rounded-2xl border border-[#27272A] bg-[#121217] p-5 space-y-4">
@@ -230,11 +255,12 @@ export function AdminKnowledgeReferences() {
           confirme licença e autorização antes de qualquer uso. A Muse ainda não está conectada.
         </p>
       </div>
+      <AdminRepositoryResearch onSelected={() => { if (status === 'pending') void load(); else setStatus('pending'); }} />
       <form onSubmit={submit} className="grid gap-3 md:grid-cols-2">
         <label className="text-xs text-zinc-400">Tipo
           <select className={fieldClass} value={kind} onChange={(event) => {
             const value = event.target.value;
-            if (value === 'job' || value === 'course' || value === 'book' || value === 'pdf') setKind(value);
+            if (value === 'job' || value === 'course' || value === 'book' || value === 'pdf' || value === 'video' || value === 'repository') setKind(value);
           }}>
             {Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -308,10 +334,29 @@ export function AdminKnowledgeReferences() {
                 {candidate.reference.license && <p className="mt-1">Licença declarada (não verificada): {candidate.reference.license}</p>}
                 {candidate.status === 'pending' && <div className="mt-2 flex gap-3">
                   <button type="button" disabled={busy} onClick={() => void createResearchDraft(candidate)} className="text-emerald-300 underline disabled:opacity-50">Criar pesquisa em rascunho</button>
+                  {(candidate.reference.kind === 'repository' || candidate.reference.kind === 'video') && <button type="button" disabled={busy} onClick={() => void inspectCandidate(candidate)} className="text-emerald-300 underline disabled:opacity-50">Analisar metadados públicos</button>}
                   <button type="button" disabled={busy} onClick={() => void publishCandidate(candidate)} className="text-emerald-300 underline disabled:opacity-50">Revisar e publicar link</button>
                   <button type="button" disabled={busy} onClick={() => void archiveCandidate(candidate)} className="text-rose-300 underline disabled:opacity-50">Arquivar candidato</button>
                 </div>}
-                {candidate.status === 'published' && <button type="button" disabled={busy} onClick={() => void archiveCandidate(candidate)} className="mt-2 text-rose-300 underline disabled:opacity-50">Retirar link</button>}
+                {candidate.status === 'published' && <div className="mt-2 flex gap-3">
+                  {candidate.reference.kind === 'repository' && <button type="button" onClick={() => setProjectCandidate(projectCandidate === candidate.id ? null : candidate.id)} className="text-emerald-300 underline">Criar projeto guiado</button>}
+                  <button type="button" disabled={busy} onClick={() => void archiveCandidate(candidate)} className="text-rose-300 underline disabled:opacity-50">Retirar link</button>
+                </div>}
+                {projectCandidate === candidate.id && candidate.status === 'published' && <AdminGuidedProjectForm key={candidate.id} candidateId={candidate.id} />}
+                {analysis?.candidateId === candidate.id && <div className="mt-3 space-y-1 rounded border border-zinc-700 p-3">
+                  <p>Pesquisa em rascunho: {analysis.id}. Não publica conteúdo.</p>
+                  {analysis.sourceAnalysis.type === 'repository' ? <>
+                    <p>Repositório: {analysis.sourceAnalysis.data.fullName} · licença informada: {analysis.sourceAnalysis.data.license || 'não informada'} · {analysis.sourceAnalysis.data.archived ? 'arquivado' : 'não arquivado'}</p>
+                    <p>Commit: {analysis.sourceAnalysis.data.commit}</p>
+                    <p>Linguagens (bytes): {analysis.sourceAnalysis.data.languages.map((item) => `${item.name}: ${item.bytes}`).join(', ') || 'não informadas'}</p>
+                    <p>Arquivos e pastas na raiz: {analysis.sourceAnalysis.data.rootEntries.map((item) => item.name).join(', ') || 'nenhum'}{analysis.sourceAnalysis.data.rootEntriesTruncated ? ' (lista limitada)' : ''}</p>
+                    {analysis.sourceAnalysis.data.manifest && <p>Dependências conhecidas declaradas no package.json: {analysis.sourceAnalysis.data.manifest.recognizedDependencies.join(', ') || 'nenhuma identificada'}.</p>}
+                  </> : <>
+                    <p>Vídeo: {analysis.sourceAnalysis.data.video.title} · canal: {analysis.sourceAnalysis.data.video.channelTitle}</p>
+                    <p>Duração: {analysis.sourceAnalysis.data.video.duration || 'não informada'} · licença: {analysis.sourceAnalysis.data.video.license || 'não informada'}</p>
+                    <p>{analysis.sourceAnalysis.data.note}</p>
+                  </>}
+                </div>}
               </article>
             ))}
             <p className="text-xs text-zinc-500">Mostrando até os 100 candidatos mais recentes.</p>

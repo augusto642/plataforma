@@ -91,6 +91,7 @@ export interface TrackInvestigationView {
   profilePreferences?: {
     careerGoals: CareerGoal[];
     primaryTechnology: string | null;
+    experienceLevel: ExperienceLevel | null;
   };
   createdAt: Date;
 }
@@ -207,7 +208,7 @@ function parseMarketSkillEvidence(raw: unknown): MarketSkillEvidenceItem[] {
       return [];
     }
     const sources = Array.isArray(signal.sources)
-      ? signal.sources.filter((source): source is string => typeof source === 'string')
+      ? signal.sources.filter((source): source is string => typeof source === 'string' && source.trim().length > 0).map((source) => source.trim())
       : [];
     if (sources.length === 0) return [];
     const sourceUrls = Array.isArray(signal.sourceUrls)
@@ -768,7 +769,7 @@ export class DynamicTrackService {
     // Sem fonte disponível (hoje: sem chave de busca web — jobs
     // indisponível), segue só com o perfil, com basis 'profile-only'.
     let basis: SuggestionBasis = 'profile-only';
-    let evidence: MarketEvidenceItem[] = [];
+    const evidence: MarketEvidenceItem[] = [];
     let researchDocId: string | undefined;
     let researchSourcesAvailable: string[] | undefined;
     let researchSourcesUnavailable: string[] | undefined;
@@ -983,9 +984,9 @@ export class DynamicTrackService {
         where: { userId },
         data: { emailStatus: 'sent', emailNotifiedAt: new Date() },
       });
-    } catch (err) {
+    } catch {
       this.logger.warn(
-        `dynamic-track: e-mail de trilha pronta indisponível para ${user.email} (${(err as Error).message}) — investigação continua ready com emailStatus pending-smtp`,
+        `dynamic-track: e-mail de trilha pronta indisponível para usuário ${userId} — investigação continua ready com emailStatus pending-smtp`,
       );
       await this.prisma.trackInvestigation.update({
         where: { userId },
@@ -1048,6 +1049,8 @@ export class DynamicTrackService {
       profilePreferences: {
         careerGoals: snapshotGoals,
         primaryTechnology: snapshot.primaryTechnology ?? null,
+        experienceLevel: ['beginner', 'junior', 'mid', 'senior'].includes(snapshot.expLevel ?? '')
+          ? snapshot.expLevel ?? null : null,
       },
       createdAt: row.createdAt,
     };

@@ -12,6 +12,14 @@ describe('ActivitiesController access', () => {
     jest.resetAllMocks();
   });
 
+  it('disables caching on personalized activity responses', () => {
+    for (const handler of [controller.findByCourse, controller.findById]) {
+      expect(Reflect.getMetadata('__headers__', handler)).toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: 'Cache-Control', value: 'no-store' })]),
+      );
+    }
+  });
+
   it('rejects unauthorized reads, review synchronization and drafts', async () => {
     access.requireCourse.mockRejectedValue(new ForbiddenException());
     access.requireActivity.mockRejectedValue(new ForbiddenException());

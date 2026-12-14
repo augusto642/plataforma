@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Orçamento do pipeline (DESIGN-REUSO §3 — R4; DESIGN §6.3 adendo).
+ * Legado offline, mantido apenas para compatibilidade dos testes históricos.
+ * NÃO representa o orçamento operacional; consulte /admin/knowledge/pipeline-budget.
  * Duas contas, sem misturar: a do ALUNO (Q5: 20/dia grátis, 200/dia Pro,
  * via LlmClient.reserveQuota com userId) e a do PIPELINE (sistema, sem
  * userId, nunca debitada de aluno). Este módulo é a conta do pipeline.
@@ -85,7 +86,7 @@ if (isMain) {
   if (args.includes('--help') || args.includes('-h')) {
     console.log([
       'Uso: node scripts/pipeline-budget.mjs --status [--dir <dir>]',
-      'Mostra o orçamento do pipeline do dia (teto, usado, restante).',
+      'Mostra apenas dados legados em arquivo; NÃO é o orçamento operacional PostgreSQL.',
       'Teto default 200/dia = PROPOSTA pendente de aprovação do Augusto (Q7).',
       'Ledger: data/pipeline-usage.jsonl (não versionado, 1 linha por chamada, sem userId).',
     ].join('\n'));
@@ -94,6 +95,6 @@ if (isMain) {
   const get = (flag) => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : null; };
   const dir = get('--dir') ? resolve(get('--dir')) : resolveBudgetDir();
   const s = loadBudget(dir);
-  console.log(`pipeline-budget: data=${s.date} teto=${s.cap}/dia usado=${s.used} restante=${s.remaining}`);
+  console.log(`LEGADO OFFLINE (não operacional): data=${s.date} teto=${s.cap}/dia usado=${s.used} restante=${s.remaining}`);
   console.log(`  ${s.pendingApprovalNote}`);
 }

@@ -8,11 +8,14 @@ import { CertificatesController } from './certificates.controller';
 import { CertificateService } from './certificate.service';
 import { CoursesController } from './courses.controller';
 import { CoursesService } from './courses.service';
+import { CatalogTracksController } from './catalog-tracks.controller';
+import { CatalogTracksService } from './catalog-tracks.service';
+import { ContentValidationModule } from './content-validation.module';
 
 @Module({
-  imports: [ActivitiesModule, ActivityAccessModule, AuthModule, GiteaModule, CacheModule],
-  controllers: [CoursesController, CertificatesController],
-  providers: [CoursesService, CertificateService],
+  imports: [ActivitiesModule, ActivityAccessModule, AuthModule, GiteaModule, CacheModule, ContentValidationModule],
+  controllers: [CoursesController, CertificatesController, CatalogTracksController],
+  providers: [CoursesService, CertificateService, CatalogTracksService],
   exports: [CoursesService, CertificateService],
 })
 export class CoursesModule {}

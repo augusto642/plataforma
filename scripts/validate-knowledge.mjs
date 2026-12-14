@@ -33,12 +33,12 @@ export const FORBIDDEN_LESSON_FIELDS = new Set([
   'transcript', 'fullText', 'captions', 'transcription', 'videoUrl', 'downloadUrl', 'content',
 ]);
 export const LESSON_STATUSES = new Set([
-  'pending', 'queued', 'extracting', 'extracted', 'failed', 'skipped', 'superseded',
+  'pending', 'queued', 'extracting', 'extracted', 'changed', 'failed', 'skipped', 'superseded',
 ]);
 export const DIFFICULTIES = new Set(['beginner', 'intermediate', 'advanced']);
 
 export function sha256File(path) {
-  return `sha256:${createHash('sha256').update(readFileSync(path)).digest('hex')}`;
+  return `sha256:${createHash('sha256').update(readFileSync(path, 'utf8').replace(/\r\n/g, '\n')).digest('hex')}`;
 }
 export function loadJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
@@ -155,8 +155,23 @@ export function validateKnowledge(contentDir) {
           if (!DIFFICULTIES.has(lesson.difficulty)) fail(`lição ${label}: difficulty inválida: ${lesson.difficulty}`);
           if (Array.isArray(lesson.keyExamples) && lesson.keyExamples.length > 2) fail(`lição ${label}: keyExamples > 2`);
           const src = lesson.source || {};
-          if (!src.courseName || !src.lessonTitle || !src.driveFileId) fail(`lição ${label}: source incompleto (courseName/lessonTitle/driveFileId)`);
-          if (lesson.courseSlug && !mapSlugs.has(lesson.courseSlug)) fail(`lição ${label}: courseSlug fora do course-map: ${lesson.courseSlug}`);
+          const original = src.type === 'original';
+          if (!src.courseName || !src.lessonTitle || (original ? !src.author || !src.documentId : !src.driveFileId)) {
+            fail(`lição ${label}: source incompleto (${original ? 'autoria original exige author/documentId' : 'courseName/lessonTitle/driveFileId'})`);
+          }
+          if (lesson.reviewStatus === 'approved') {
+            if (typeof src.license !== 'string' || !src.license.trim()) {
+              warnings.push(`lição ${label}: procedência editorial pendente — registrar licença ou base de uso em source.license`);
+            }
+            const review = lesson.review || {};
+            const reviewer = review.reviewedBy || review.approvedBy;
+            const reviewedAt = review.reviewedAt || review.approvedAt;
+            if (review.humanPedagogicalReview !== true || !reviewer || !reviewedAt) {
+              warnings.push(`lição ${label}: revisão pedagógica humana não comprovada — revisar conteúdo e registrar reviewedBy/reviewedAt`);
+            }
+          }
+          if (!original && lesson.courseSlug && !mapSlugs.has(lesson.courseSlug)) fail(`lição ${label}: courseSlug fora do course-map: ${lesson.courseSlug}`);
+          if (original && (src.driveFileId || lesson.driveFileId)) fail(`lição ${label}: fonte original não deve simular id do Drive`);
           if (lesson.id) {
             if (lessonsById.has(lesson.id)) fail(`lição duplicada: ${lesson.id}`);
             lessonsById.set(lesson.id, { path: p, lesson });
@@ -189,7 +204,7 @@ export function validateKnowledge(contentDir) {
             failures.push(`__HASH_MISMATCH__:${r.driveFileId}`);
           }
         }
-      } else if (r.lessonId) fail(`registro ${r.driveFileId}: lessonId presente com status ${r.status} (só extracted pode ter)`);
+      } else if (r.status !== 'changed' && r.lessonId) fail(`registro ${r.driveFileId}: lessonId presente com status ${r.status} (só extracted ou changed pode ter)`);
       if (r.courseSlug && !mapSlugs.has(r.courseSlug)) fail(`registro ${r.driveFileId}: courseSlug fora do course-map: ${r.courseSlug}`);
       if (r.courseSlug === 'python-outros' && r.needsCourseMapping !== true) fail(`registro ${r.driveFileId}: python-outros exige needsCourseMapping=true`);
     }
@@ -272,12 +287,16 @@ export function validateKnowledge(contentDir) {
             if (typeof v.summary !== 'string' || !v.summary.trim()) fail(`entrada ${vlabel}: summary obrigatório`);
             else if (v.summary.length > 1200) fail(`entrada ${vlabel}: summary com ${v.summary.length} chars (teto 1200)`);
             if (Array.isArray(v.keyExamples) && v.keyExamples.length > 2) fail(`entrada ${vlabel}: keyExamples > 2`);
+            if (v.status === 'active' && (!v.provenance?.license || !(v.provenance.sourceReference || v.provenance.sourceUrl))) {
+              warnings.push(`entrada ${vlabel}: procedência editorial pendente — registrar fonte e licença/base de uso`);
+            }
             // Gate 6 — procedência: toda versão tem ≥ 1 contribuição.
             if (!Array.isArray(v.contributions) || v.contributions.length === 0) fail(`entrada ${vlabel}: versão sem procedência (contributions vazio)`);
             for (const c of v.contributions || []) {
-              if (!['drive', 'research'].includes(c.kind)) fail(`entrada ${vlabel}: contribuição sem kind válido`);
+              if (!['drive', 'research', 'admin'].includes(c.kind)) fail(`entrada ${vlabel}: contribuição sem kind válido`);
               if (c.kind === 'drive' && !c.driveFileId) fail(`entrada ${vlabel}: contribuição drive sem driveFileId`);
               if (c.kind === 'research' && !c.researchId) fail(`entrada ${vlabel}: contribuição research sem researchId`);
+              if (c.kind === 'admin' && !c.adminId) fail(`entrada ${vlabel}: contribuição admin sem adminId`);
               if (!KMS_CHANGE_KINDS.has(c.changeKind)) fail(`entrada ${vlabel}: changeKind inválido: ${c.changeKind}`);
             }
             for (const m of v.marketContext || []) {

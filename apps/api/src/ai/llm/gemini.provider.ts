@@ -162,6 +162,7 @@ export class GeminiProvider implements LlmProvider {
       if (attempt > 0) {
         await sleep(500 * 2 ** (attempt - 1));
       }
+      await req.beforeRequest?.();
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -258,6 +259,7 @@ export class GeminiProvider implements LlmProvider {
         controller = new AbortController();
         clearIdle();
         idleTimer = setTimeout(() => controller?.abort(), timeout);
+        await req.beforeRequest?.();
         try {
           const candidate = await fetch(url, {
             method: 'POST',

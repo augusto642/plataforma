@@ -40,6 +40,8 @@ export interface LlmCompletionRequest {
   jsonMode?: boolean;
   /** Sobrescreve o timeout (ms). */
   timeoutMs?: number;
+  /** Gateway accounting hook, including provider-internal HTTP retries. */
+  beforeRequest?: () => Promise<void>;
 }
 
 export interface LlmCompletionResult {
@@ -168,6 +170,7 @@ export type LlmUnavailableReason =
   | 'no-provider'
   | 'quota-exceeded'
   | 'quota-unavailable'
+  | 'knowledge-unavailable'
   | 'provider-error';
 
 /** De onde veio a resposta que o aluno recebeu. */

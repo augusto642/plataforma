@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Language } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { DynamicTrackService } from './dynamic-track.service';
+import { DynamicTrackService, type TrackInvestigationView } from './dynamic-track.service';
+import { marketTopicsForSkill } from './market-topics';
 
 const LANGUAGE_SKILLS: Record<string, Language> = {
   JavaScript: Language.javascript,
   TypeScript: Language.typescript,
   Python: Language.python,
 };
-
 export function canTransfer(language: string, concepts: string[]): boolean {
   return Object.values(LANGUAGE_SKILLS).includes(language as Language) && concepts.includes('funcoes');
 }
@@ -30,10 +30,14 @@ export class SkillEvidenceService {
   async goals(userId: string) {
     const investigation = await this.track.getMyInvestigation(userId);
     if (!investigation || investigation.status !== 'ready') return [];
+    return this.goalsForInvestigation(investigation);
+  }
+
+  async goalsForInvestigation(investigation: TrackInvestigationView) {
     const signals = investigation.marketSkillEvidence;
     if (!signals.length) return [];
     if (!investigation.startCourse) return signals.map((signal) => ({
-      signal, practice: null, excludedReason: 'O curso inicial deste percurso não está disponível.',
+      signal, marketTopics: marketTopicsForSkill(signal.skill), knowledgeTopics: marketTopicsForSkill(signal.skill), practice: null, excludedReason: 'O curso inicial deste percurso não está disponível.',
     }));
     const activities = await this.prisma.activity.findMany({
       where: {
@@ -53,6 +57,8 @@ export class SkillEvidenceService {
       );
       return {
         signal,
+        marketTopics: marketTopicsForSkill(signal.skill),
+        knowledgeTopics: [...new Set([...marketTopicsForSkill(signal.skill), ...(activity?.conceptTags ?? [])])],
         excludedReason: activity ? null : language
           ? 'Não há atividade de funções com testes neste curso inicial.'
           : signal.skill === 'Java'

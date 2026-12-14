@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch, API_BASE } from '../../lib/apiClient';
 import { useAuth } from '../../context/AuthContext';
@@ -14,17 +14,28 @@ import {
   AdminUsersPage,
 } from './types';
 import { initialsOf } from './utils';
-import { AdminSidebar } from './components/AdminSidebar';
+import { AdminSidebar, moduleIcons } from './components/AdminSidebar';
 import { AdminTopbar } from './components/AdminTopbar';
 import { AdminOverviewTab } from './components/AdminOverviewTab';
 import { AdminFunnelTab } from './components/AdminFunnelTab';
-import { AdminUsersTab } from './components/AdminUsersTab';
+import { AdminUsersTab, type RoleFilter } from './components/AdminUsersTab';
 import { AdminInstructorsTab } from './components/AdminInstructorsTab';
 import { AdminCoursesTab } from './components/AdminCoursesTab';
 import { AdminSystemHealthTab } from './components/AdminSystemHealthTab';
 import { AdminAuditLogsTab } from './components/AdminAuditLogsTab';
 import { AdminKnowledgeTab } from './components/AdminKnowledgeTab';
 import { AdminAiRoomsTab } from './components/AdminAiRoomsTab';
+import { AdminActivitiesTab } from './components/AdminActivitiesTab';
+import { AdminBillingTab } from './components/AdminBillingTab';
+import { AdminCertificatesTab } from './components/AdminCertificatesTab';
+import { AdminCommunityTab } from './components/AdminCommunityTab';
+import { AdminContactsTab } from './components/AdminContactsTab';
+import { AdminOrganizationsTab } from './components/AdminOrganizationsTab';
+import { AdminControlCenter } from './components/AdminControlCenter';
+import { AdminTracks } from './components/AdminTracks';
+import { adminModules, isAdminTab } from './navigation';
+import { MaterialIcon } from '../../components/MaterialIcon';
+import { adminButton, adminRequest } from './components/admin-api';
 
 // B40/A4 (Sprint 13) — painel admin ligado à API REAL.
 // Antes esta página era uma simulação completa no navegador: usuários,
@@ -40,9 +51,6 @@ import { AdminAiRoomsTab } from './components/AdminAiRoomsTab';
 //  - instrutor  -> POST /admin/instructors          (real)
 //  - funil      -> GET /analytics/funnel (AdminFunnelTab, desde a
 //                  Sprint 8 — única aba que já era real)
-// Logs de auditoria e certificados não têm endpoint de listagem: a aba
-// correspondente declara a indisponibilidade em vez de fabricar dados.
-// mockData.ts foi deletado; nenhum localStorage é lido ou escrito aqui.
 
 type Toast = { message: string; type: 'success' | 'error' } | null;
 
@@ -52,10 +60,28 @@ async function readError(res: Response, fallback: string): Promise<string> {
 }
 
 export default function AdminDashboardPage() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <p role="status" className="min-h-screen bg-[#09090A] p-8 text-zinc-300">Verificando acesso administrativo...</p>;
+  if (user?.role !== 'admin') return <main className="flex min-h-screen items-center justify-center bg-[#09090A] p-6 text-white">
+    <div className="space-y-4"><h1 className="text-xl font-bold">Área restrita a administradores</h1>
+      <p className="text-sm text-zinc-400">Use uma conta autorizada para gerenciar a plataforma.</p>
+      <Link href="/login" className={adminButton}>Entrar</Link> <Link href="/dashboard" className={adminButton}>Voltar ao painel</Link>
+    </div>
+  </main>;
+  return <AuthorizedAdminDashboard key={user.id} />;
+}
+
+function AuthorizedAdminDashboard() {
   const { user: sessionUser } = useAuth();
   const [currentTab, setCurrentTab] = useState<AdminTab>('overview');
+  const activeTab = useRef<AdminTab>('overview');
+  const knowledgeDraftDirty = useRef(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
+  const [userPage, setUserPage] = useState(1);
+  const [userRole, setUserRole] = useState<RoleFilter>('all');
+  const [usersLoading, setUsersLoading] = useState(true);
+  const usersRequest = useRef(0);
   const [toast, setToast] = useState<Toast>(null);
 
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
@@ -70,6 +96,37 @@ export default function AdminDashboardPage() {
   const [coursesError, setCoursesError] = useState<string | null>(null);
   const [authError, setAuthError] = useState(false);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
+  const [openInstructorForm, setOpenInstructorForm] = useState(false);
+  const onKnowledgeDraftDirtyChange = useCallback((dirty: boolean) => { knowledgeDraftDirty.current = dirty; }, []);
+  const navigateTab = useCallback((tab: AdminTab) => {
+    if (activeTab.current === 'knowledge' && tab !== 'knowledge' && knowledgeDraftDirty.current) {
+      if (!window.confirm('Descartar alterações não salvas?')) return;
+      knowledgeDraftDirty.current = false;
+    }
+    activeTab.current = tab;
+    setCurrentTab(tab);
+    setOpenInstructorForm(false);
+    window.location.hash = tab;
+  }, []);
+
+  useEffect(() => {
+    const readTab = () => {
+      const hash = window.location.hash.slice(1);
+      const tab = isAdminTab(hash) ? hash : 'overview';
+      if (activeTab.current === 'knowledge' && tab !== 'knowledge' && knowledgeDraftDirty.current) {
+        if (!window.confirm('Descartar alterações não salvas?')) {
+          window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#knowledge`);
+          return;
+        }
+        knowledgeDraftDirty.current = false;
+      }
+      activeTab.current = tab;
+      setCurrentTab(tab);
+    };
+    readTab();
+    window.addEventListener('hashchange', readTab);
+    return () => window.removeEventListener('hashchange', readTab);
+  }, []);
 
   const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
@@ -78,23 +135,36 @@ export default function AdminDashboardPage() {
     }, 4500);
   }, []);
 
-  const loadUsers = useCallback(async (search: string) => {
+  const loadUsers = useCallback(async (search: string, page: number, role: RoleFilter) => {
+    const request = ++usersRequest.current;
+    setUsersLoading(true);
     try {
-      const params = new URLSearchParams({ page: '1', limit: '100' });
+      const params = new URLSearchParams({ page: String(page), limit: '100' });
       if (search.trim()) params.set('search', search.trim());
+      if (role !== 'all') params.set('role', role);
       const res = await apiFetch(`${API_BASE}/admin/users?${params.toString()}`);
+      if (request !== usersRequest.current) return;
       if (res.status === 401 || res.status === 403) {
         setAuthError(true);
         return;
       }
       if (!res.ok) {
-        setUsersError(await readError(res, 'Erro ao listar usuários'));
+        const message = await readError(res, 'Erro ao listar usuários');
+        if (request === usersRequest.current) setUsersError(message);
+        return;
+      }
+      const data: AdminUsersPage = await res.json();
+      if (request !== usersRequest.current) return;
+      if (data.pagination.totalPages !== undefined && page > Math.max(1, data.pagination.totalPages)) {
+        setUserPage(Math.max(1, data.pagination.totalPages));
         return;
       }
       setUsersError(null);
-      setUsersPage(await res.json());
+      setUsersPage(data);
     } catch {
-      setUsersError('Erro de conexão com o servidor.');
+      if (request === usersRequest.current) setUsersError('Erro de conexão com o servidor.');
+    } finally {
+      if (request === usersRequest.current) setUsersLoading(false);
     }
   }, []);
 
@@ -118,50 +188,28 @@ export default function AdminDashboardPage() {
 
   const loadAll = useCallback(async () => {
     const [metricsRes, healthRes, coursesRes] = await Promise.allSettled([
-      apiFetch(`${API_BASE}/admin/metrics`),
-      apiFetch(`${API_BASE}/admin/health`),
-      apiFetch(`${API_BASE}/courses`),
+      adminRequest<AdminMetrics>('/admin/metrics'),
+      adminRequest<AdminHealth>('/admin/health'),
+      adminRequest<AdminCourseRow[]>('/courses'),
     ]);
-
     if (metricsRes.status === 'fulfilled') {
-      const res = metricsRes.value;
-      if (res.status === 401 || res.status === 403) setAuthError(true);
-      else if (!res.ok) setMetricsError(`A API respondeu ${res.status}.`);
-      else {
-        setMetricsError(null);
-        setMetrics(await res.json());
-      }
+      setMetricsError(null); setMetrics(metricsRes.value);
     } else {
-      setMetricsError('Erro de conexão com o servidor.');
+      setMetrics(null); setMetricsError(metricsRes.reason instanceof Error ? metricsRes.reason.message : 'Erro ao carregar métricas.');
     }
-
     if (healthRes.status === 'fulfilled') {
-      const res = healthRes.value;
-      if (res.status === 401 || res.status === 403) setAuthError(true);
-      else if (!res.ok) setHealthError(`A API respondeu ${res.status}.`);
-      else {
-        setHealthError(null);
-        setHealth(await res.json());
-      }
+      setHealthError(null); setHealth(healthRes.value);
     } else {
-      setHealthError('Erro de conexão com o servidor.');
+      setHealth(null); setHealthError(healthRes.reason instanceof Error ? healthRes.reason.message : 'Erro ao carregar saúde.');
+    }
+    if (coursesRes.status === 'fulfilled' && Array.isArray(coursesRes.value)) {
+      setCoursesError(null); setCourses(coursesRes.value);
+    } else {
+      setCourses([]); setCoursesError('Não foi possível carregar os cursos.');
     }
 
-    if (coursesRes.status === 'fulfilled') {
-      const res = coursesRes.value;
-      if (res.status === 401 || res.status === 403) setAuthError(true);
-      else if (!res.ok) setCoursesError(`A API respondeu ${res.status}.`);
-      else {
-        const data = await res.json().catch(() => []);
-        setCoursesError(null);
-        setCourses(Array.isArray(data) ? data : []);
-      }
-    } else {
-      setCoursesError('Erro de conexão com o servidor.');
-    }
-
-    await Promise.all([loadUsers(''), loadInstructors()]);
-  }, [loadInstructors, loadUsers]);
+    await loadInstructors();
+  }, [loadInstructors]);
 
   useEffect(() => {
     void loadAll();
@@ -169,14 +217,18 @@ export default function AdminDashboardPage() {
 
   // Busca de usuários com debounce — o filtro é aplicado no servidor.
   useEffect(() => {
+    const requestCounter = usersRequest;
+    ++usersRequest.current;
+    setUsersLoading(true);
     const t = setTimeout(() => {
-      void loadUsers(globalSearch);
+      void loadUsers(globalSearch, userPage, userRole);
     }, 350);
-    return () => clearTimeout(t);
-  }, [globalSearch, loadUsers]);
+    return () => { clearTimeout(t); ++requestCounter.current; };
+  }, [globalSearch, userPage, userRole, loadUsers]);
 
   const handleUpdateRole = useCallback(
     async (userId: string, role: AdminRole) => {
+      if (!window.confirm(`Alterar o papel desta conta para ${role}? As permissões de acesso serão alteradas.`)) return;
       setMutatingId(userId);
       try {
         const res = await apiFetch(`${API_BASE}/admin/users/${userId}/role`, {
@@ -189,18 +241,19 @@ export default function AdminDashboardPage() {
           return;
         }
         showToast('Papel do usuário atualizado na API.');
-        await Promise.all([loadUsers(globalSearch), loadInstructors()]);
+        await Promise.all([loadUsers(globalSearch, userPage, userRole), loadInstructors()]);
       } catch {
         showToast('Erro de conexão ao alterar o papel.', 'error');
       } finally {
         setMutatingId(null);
       }
     },
-    [globalSearch, loadInstructors, loadUsers, showToast],
+    [globalSearch, userPage, userRole, loadInstructors, loadUsers, showToast],
   );
 
   const handleUpdatePlan = useCallback(
     async (userId: string, plan: AdminPlan) => {
+      if (!window.confirm(`Alterar manualmente o plano desta conta para ${plan}? Esta concessão não registra pagamento.`)) return;
       setMutatingId(userId);
       try {
         const res = await apiFetch(`${API_BASE}/admin/users/${userId}/plan`, {
@@ -213,14 +266,14 @@ export default function AdminDashboardPage() {
           return;
         }
         showToast('Plano do usuário atualizado na API.');
-        await loadUsers(globalSearch);
+        await loadUsers(globalSearch, userPage, userRole);
       } catch {
         showToast('Erro de conexão ao alterar o plano.', 'error');
       } finally {
         setMutatingId(null);
       }
     },
-    [globalSearch, loadUsers, showToast],
+    [globalSearch, userPage, userRole, loadUsers, showToast],
   );
 
   const handleCreateInstructor = useCallback(
@@ -236,14 +289,14 @@ export default function AdminDashboardPage() {
           return false;
         }
         showToast(`Instrutor ${data.name} cadastrado na API.`);
-        await Promise.all([loadUsers(globalSearch), loadInstructors()]);
+        await Promise.all([loadUsers(globalSearch, userPage, userRole), loadInstructors()]);
         return true;
       } catch {
         showToast('Erro de conexão ao cadastrar o instrutor.', 'error');
         return false;
       }
     },
-    [globalSearch, loadInstructors, loadUsers, showToast],
+    [globalSearch, userPage, userRole, loadInstructors, loadUsers, showToast],
   );
 
   if (authError) {
@@ -271,15 +324,16 @@ export default function AdminDashboardPage() {
 
   const users = usersPage?.data ?? [];
   const instructors = instructorsPage?.data ?? [];
+  const currentModule = adminModules.find((module) => module.id === currentTab)!;
 
   return (
-    <div className="min-h-screen bg-[#09090A] text-[#EDEDED] flex antialiased selection:bg-[#8257E5] selection:text-white">
+    <div className="min-h-screen bg-[#0c0d14] text-[#EDEDED] flex antialiased selection:bg-[#8257E5] selection:text-white">
       <AdminSidebar
         currentTab={currentTab}
-        onSelectTab={setCurrentTab}
-        usersCount={usersPage?.pagination.total ?? 0}
-        coursesCount={courses.length}
-        instructorsCount={instructorsPage?.pagination.total ?? 0}
+        onSelectTab={navigateTab}
+        usersCount={metrics?.platform.users.total ?? usersPage?.pagination.total ?? null}
+        coursesCount={metrics?.platform.courses.total ?? null}
+        instructorsCount={metrics?.platform.users.instructors ?? instructorsPage?.pagination.total ?? null}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -291,19 +345,26 @@ export default function AdminDashboardPage() {
           currentUserInitials={sessionUser ? initialsOf(sessionUser.name) : '—'}
           healthStatus={health?.status ?? null}
           searchQuery={globalSearch}
-          onSearchChange={setGlobalSearch}
+          onSearchChange={(search) => { setUserPage(1); setGlobalSearch(search); navigateTab('users'); }}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
         <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto space-y-6">
+          {currentTab !== 'overview' && <div className="relative overflow-hidden rounded-2xl border border-[#8257e5]/25 bg-[#161322] px-5 py-5 sm:px-7" aria-label={`Área ${currentModule.label}`}>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#8257e5]/10 via-transparent to-[#04d361]/5" />
+            <div className="relative flex items-center gap-4"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#8257e5]/20 text-[#c5b5ff]"><MaterialIcon name={moduleIcons[currentTab]} className="text-[23px]" /></span><div><p className="text-xs font-semibold uppercase tracking-widest text-[#bdaaff]">{currentModule.group} / {currentModule.label}</p><p className="mt-1 text-sm text-[#b2b1c2]">{currentModule.description}</p></div></div>
+          </div>}
           {currentTab === 'overview' && (
+            <>
+            <AdminControlCenter onNavigate={navigateTab} />
             <AdminOverviewTab
               metrics={metrics}
               metricsError={metricsError}
               health={health}
-              onNavigateTab={setCurrentTab}
+              onNavigateTab={navigateTab}
               onRefreshMetrics={loadAll}
             />
+            </>
           )}
 
           {currentTab === 'funnel' && <AdminFunnelTab />}
@@ -313,6 +374,15 @@ export default function AdminDashboardPage() {
               users={users}
               total={usersPage?.pagination.total ?? 0}
               usersError={usersError}
+              loading={usersLoading}
+              page={userPage}
+              totalPages={usersPage?.pagination.totalPages ?? 0}
+              roleFilter={userRole}
+              search={globalSearch}
+              onSearch={(search) => { setUserPage(1); setGlobalSearch(search); }}
+              onRoleFilter={(role) => { setUserPage(1); setUserRole(role); }}
+              onPage={setUserPage}
+              initialFormOpen={openInstructorForm}
               mutatingId={mutatingId}
               onUpdateRole={handleUpdateRole}
               onUpdatePlan={handleUpdatePlan}
@@ -325,13 +395,21 @@ export default function AdminDashboardPage() {
               instructors={instructors}
               total={instructorsPage?.pagination.total ?? 0}
               instructorsError={instructorsError}
-              onOpenCreateModal={() => setCurrentTab('users')}
+              onOpenCreateModal={() => { navigateTab('users'); setOpenInstructorForm(true); }}
+              onManageAll={() => { setUserPage(1); setUserRole('instructor'); setGlobalSearch(''); navigateTab('users'); }}
             />
           )}
 
           {currentTab === 'courses' && (
             <AdminCoursesTab courses={courses} coursesError={coursesError} onRefresh={loadAll} />
           )}
+          {currentTab === 'activities' && <AdminActivitiesTab courses={courses} coursesError={coursesError} />}
+          {currentTab === 'tracks' && <AdminTracks courses={courses} coursesError={coursesError} />}
+          {currentTab === 'certificates' && <AdminCertificatesTab />}
+          {currentTab === 'organizations' && <AdminOrganizationsTab />}
+          {currentTab === 'billing' && <AdminBillingTab />}
+          {currentTab === 'community' && <AdminCommunityTab />}
+          {currentTab === 'contacts' && <AdminContactsTab />}
 
           {currentTab === 'aiRooms' && <AdminAiRoomsTab />}
 
@@ -346,7 +424,7 @@ export default function AdminDashboardPage() {
 
           {currentTab === 'audit' && <AdminAuditLogsTab />}
 
-          {currentTab === 'knowledge' && <AdminKnowledgeTab />}
+          {currentTab === 'knowledge' && <AdminKnowledgeTab onDraftDirtyChange={onKnowledgeDraftDirtyChange} />}
         </main>
       </div>
 

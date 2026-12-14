@@ -24,6 +24,40 @@ export interface TalentMatch {
   match: { score: number; matchedSkills: string[]; missingSkills: string[] };
 }
 
+export interface JobLearning {
+  job: JobPosting;
+  requirementsTruncated: boolean;
+  activitiesTruncated: boolean;
+  evidenceTruncated: boolean;
+  requirements: {
+    skill: string;
+    evidence: 'passed' | 'no_passed' | 'unknown';
+    evidenceLevels: JobLearningActivity['courseLevel'][];
+    activities: JobLearningActivity[];
+    projects: JobLearningActivity[];
+  }[];
+}
+
+export interface JobLearningActivity {
+  id: string;
+  courseId: string;
+  title: string;
+  kind: 'activity' | 'project';
+  state: 'passed' | 'evaluating' | 'attempted' | 'evaluation_error' | 'not_started';
+  courseLevel: 'beginner' | 'junior' | 'mid' | 'unclassified' | 'conflicting';
+  levelFit: 'same' | 'below' | 'above' | 'unknown';
+}
+
+export function safeJobSourceUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface TalentProfile {
   id: string;
   talentVisible: boolean;
@@ -74,6 +108,12 @@ export async function getJobs(): Promise<JobPosting[]> {
 
 export async function getMyMatches(): Promise<TalentMatch[]> {
   const res = await apiFetch('/talent/matches/me');
+  if (!res.ok) throw await parseError(res);
+  return res.json();
+}
+
+export async function getJobLearning(jobId: string): Promise<JobLearning> {
+  const res = await apiFetch(`/talent/jobs/${encodeURIComponent(jobId)}/learning`);
   if (!res.ok) throw await parseError(res);
   return res.json();
 }

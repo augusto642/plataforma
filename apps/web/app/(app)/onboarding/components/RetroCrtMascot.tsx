@@ -44,7 +44,7 @@ export const RetroCrtMascot: React.FC<RetroCrtMascotProps> = ({
       void audio.playTone({ frequency: 440, duration: 0.1, type: 'square' });
     }, 400);
     return () => clearTimeout(timer);
-  }, []);
+  }, [audio]);
 
   // Animação de piscar os olhos do mascote
   useEffect(() => {
@@ -93,7 +93,7 @@ export const RetroCrtMascot: React.FC<RetroCrtMascotProps> = ({
     }, 28);
 
     return () => clearInterval(typeInterval);
-  }, [currentLineIndex, isBooted]);
+  }, [currentLineIndex, isBooted, dialogueLines, onDialogueComplete, audio]);
 
   const handleNext = () => {
     if (isTyping) {

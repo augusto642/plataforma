@@ -1,0 +1,34 @@
+{
+  "id": "nexus-python-zero/v1/variaveis",
+  "courseSlug": "logica-python-do-zero",
+  "courseName": "Nexus Code — Python do zero (conteúdo autoral)",
+  "lessonTitle": "Sequência, variáveis e expressões",
+  "summary": "O Python executa instruções de cima para baixo. Uma atribuição guarda um valor sob um nome; = atribui, enquanto == compara. Strings usam aspas, números não. print mostra um valor, mas não o transforma em retorno de uma função. Operações aritméticas combinam números; uma f-string insere valores entre chaves em um texto. Ao investigar um resultado, acompanhe os valores de cada variável e verifique tipos, espaços e sinais.",
+  "topics": [
+    "saida-e-variaveis",
+    "operadores",
+    "entrada-e-strings"
+  ],
+  "prerequisites": [],
+  "keyExamples": [
+    "unidades = 4; preco = 8; subtotal = unidades * preco",
+    "pontos = 15; placar = f'Você fez {pontos} pontos.'"
+  ],
+  "difficulty": "beginner",
+  "reviewStatus": "approved",
+  "extractedAt": "2026-12-09T00:00:00.000Z",
+  "extractorVersion": "nexus-original@1",
+  "source": {
+    "type": "original",
+    "author": "Nexus Code — autoria assistida por IA",
+    "documentId": "nexus-python-zero:v1:variaveis",
+    "courseName": "Nexus Code — Python do zero",
+    "lessonTitle": "Sequência, variáveis e expressões"
+  },
+  "review": {
+    "method": "automated-technical-with-operator-authorization",
+    "humanPedagogicalReview": false,
+    "approvedBy": "bf91186c-1b9b-4208-8adc-14df123226b2",
+    "approvedAt": "2026-12-09T15:26:38.655Z"
+  }
+}

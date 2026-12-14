@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { AdminPlan, AdminRole, AdminUserRow } from '../types';
 import { formatDate, formatDateTime, formatNumber, initialsOf } from '../utils';
+import { MaterialIcon } from '../../../components/MaterialIcon';
 
 // B40/A4 (Sprint 13) — Gestão de Usuários com dados e ações REAIS.
 // Antes: lista de usuários inventados persistida em localStorage, com
@@ -20,7 +21,16 @@ interface AdminUsersTabProps {
   users: AdminUserRow[];
   total: number;
   usersError: string | null;
+  loading: boolean;
+  page: number;
+  totalPages: number;
+  roleFilter: RoleFilter;
+  search: string;
+  onSearch: (search: string) => void;
+  onRoleFilter: (role: RoleFilter) => void;
+  onPage: (page: number) => void;
   mutatingId: string | null;
+  initialFormOpen?: boolean;
   onUpdateRole: (userId: string, role: AdminRole) => void;
   onUpdatePlan: (userId: string, plan: AdminPlan) => void;
   onCreateInstructor: (data: {
@@ -36,26 +46,29 @@ const ROLE_LABELS: Record<AdminRole, string> = {
   admin: 'Admin',
 };
 
-type RoleFilter = 'all' | AdminRole;
+export type RoleFilter = 'all' | AdminRole;
 
 export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
   users,
   total,
   usersError,
+  loading,
+  page,
+  totalPages,
+  roleFilter,
+  search,
+  onSearch,
+  onRoleFilter,
+  onPage,
   mutatingId,
+  initialFormOpen = false,
   onUpdateRole,
   onUpdatePlan,
   onCreateInstructor,
 }) => {
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(initialFormOpen);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [isCreating, setIsCreating] = useState(false);
-
-  const filtered = useMemo(
-    () => (roleFilter === 'all' ? users : users.filter((u) => u.role === roleFilter)),
-    [users, roleFilter],
-  );
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +76,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
     const ok = await onCreateInstructor({
       name: form.name.trim(),
       email: form.email.trim(),
-      password: form.password.trim() ? form.password : undefined,
+      password: form.password,
     });
     setIsCreating(false);
     if (ok) {
@@ -78,8 +91,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
         <div>
           <h2 className="text-xl font-bold text-white font-heading">Gestão de Usuários</h2>
           <p className="text-xs text-[#A1A1AA] mt-0.5">
-            {formatNumber(total)} usuário(s) na plataforma · exibindo {filtered.length} nesta
-            página (GET /admin/users). A busca do topo filtra no servidor.
+            {formatNumber(total)} usuário(s) encontrados · exibindo {users.length} nesta página.
           </p>
         </div>
         <button
@@ -90,6 +102,15 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
           + Cadastrar Instrutor
         </button>
       </div>
+
+      {!loading && !usersError && <section aria-label="Resumo dos usuários exibidos" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: 'Usuários encontrados', value: total, icon: 'group', tone: 'bg-[#8257e5]/15 text-[#c5b5ff]' },
+          { label: 'Alunos nesta página', value: users.filter((user) => user.role === 'student').length, icon: 'school', tone: 'bg-[#04d361]/10 text-[#83eab1]' },
+          { label: 'Instrutores nesta página', value: users.filter((user) => user.role === 'instructor').length, icon: 'person', tone: 'bg-[#00e5ff]/10 text-[#91eaf2]' },
+          { label: 'Admins nesta página', value: users.filter((user) => user.role === 'admin').length, icon: 'shield', tone: 'bg-[#ffa116]/10 text-[#ffcc7b]' },
+        ].map((item) => <article key={item.label} className="flex items-center gap-4 rounded-2xl border border-[#303140] bg-[#14151f] p-4"><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${item.tone}`}><MaterialIcon name={item.icon} className="text-[20px]" /></span><div><p className="text-xs text-[#b3b4c4]">{item.label}</p><p className="mt-1 text-2xl font-semibold text-white">{formatNumber(item.value)}</p></div></article>)}
+      </section>}
 
       {formOpen && (
         <form
@@ -119,10 +140,13 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
             />
             <input
               type="password"
+              required
               minLength={8}
+              maxLength={128}
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="Senha inicial (opcional, mín. 8)"
+              placeholder="Senha inicial (mín. 8 caracteres)"
+              aria-label="Senha inicial do instrutor"
               className="bg-[#181820] border border-[#27272A] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#71717A] focus:outline-none focus:border-[#8257E5]"
             />
           </div>
@@ -141,12 +165,18 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
         </form>
       )}
 
+      <label className="block text-xs text-zinc-300">
+        Buscar usuários
+        <input type="search" value={search} onChange={(e) => onSearch(e.target.value)}
+          placeholder="Nome ou e-mail" className="mt-1 w-full rounded-lg border border-[#27272A] bg-[#181820] px-3 py-2 text-sm text-white" />
+      </label>
       <div className="flex flex-wrap gap-2">
         {(['all', 'student', 'instructor', 'admin'] as RoleFilter[]).map((f) => (
           <button
             key={f}
             type="button"
-            onClick={() => setRoleFilter(f)}
+            onClick={() => onRoleFilter(f)}
+            aria-pressed={roleFilter === f}
             className={`px-3 py-1.5 rounded-full text-[11px] font-mono font-bold border transition-all ${
               roleFilter === f
                 ? 'bg-[#8257E5]/15 text-[#996DFF] border-[#8257E5]/40'
@@ -158,11 +188,13 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
         ))}
       </div>
 
-      {usersError ? (
+      {loading ? (
+        <p role="status" className="text-xs text-zinc-400">Carregando usuários...</p>
+      ) : usersError ? (
         <div className="p-6 rounded-2xl bg-[#121217] border border-[#27272A] text-xs text-[#A1A1AA]">
           Não foi possível carregar os usuários reais: {usersError}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : users.length === 0 ? (
         <div className="p-6 rounded-2xl bg-[#121217] border border-[#27272A] text-xs text-[#A1A1AA]">
           Nenhum usuário encontrado com os critérios atuais.
         </div>
@@ -182,7 +214,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
               </tr>
             </thead>
             <tbody>
-              {filtered.map((u) => (
+              {users.map((u) => (
                 <tr key={u.id} className="border-b border-[#27272A]/50 hover:bg-[#181820]/60">
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-3">
@@ -222,6 +254,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                     >
                       <option value="free">Explorer</option>
                       <option value="pro">Pro</option>
+                      <option value="career">Career (concessão manual)</option>
                     </select>
                   </td>
                   <td className="py-3 px-4 font-mono text-[#EDEDED]">
@@ -239,6 +272,13 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
             </tbody>
           </table>
         </div>
+      )}
+      {!loading && !usersError && totalPages > 1 && (
+        <nav aria-label="Paginação de usuários" className="flex items-center gap-3 text-xs text-zinc-300">
+          <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} className="rounded-lg border border-[#3F3F46] px-3 py-2 disabled:opacity-50">Anterior</button>
+          <span>Página {page} de {totalPages}</span>
+          <button type="button" disabled={page >= totalPages} onClick={() => onPage(page + 1)} className="rounded-lg border border-[#3F3F46] px-3 py-2 disabled:opacity-50">Próxima</button>
+        </nav>
       )}
 
       <div className="bg-[#181820] border border-[#27272A] rounded-xl p-4 text-xs text-zinc-300">

@@ -157,6 +157,7 @@ export class AiService {
     provider?: string;
     model?: string;
     fallbackReason?: LlmUnavailableReason;
+    knowledgeReferences?: Array<{ kind: 'lesson' | 'entry'; id: string; title: string; version?: number }>;
   }> {
     return this.chat.chatWithTutor(dto, userId);
   }

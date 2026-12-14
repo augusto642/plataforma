@@ -1,28 +1,21 @@
-import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Injectable, NotFoundException, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { PrismaService } from '../prisma/prisma.service';
+import { parseKnowledgeTopics } from './knowledge-topics';
 
-@Controller('knowledge')
-export class CuratedReferencesController {
+@Injectable()
+export class CuratedReferencesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  @Get('references')
-  @Throttle({ default: { limit: 60, ttl: 60_000 } })
-  async search(@Query('topics') query: string) {
-    if (typeof query !== 'string' || query.length > 1299) {
-      throw new BadRequestException('Informe tópicos válidos.');
-    }
-    const topics = [...new Set(query.split(','))];
-    if (!topics.length || topics.length > 20 || topics.some((topic) => !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(topic))) {
-      throw new BadRequestException('Informe tópicos válidos.');
-    }
+  async search(topics: string[], kind?: 'repository') {
+    if (!topics.length) return [];
     const candidates = await this.prisma.knowledgeCurationCandidate.findMany({
       where: {
         status: 'published',
         publishedAt: { not: null },
         publishedBy: { not: null },
         topics: { hasSome: topics },
-        reference: { status: 'approved', reviewedAt: { not: null }, reviewedBy: { not: null }, license: { not: null } },
+        reference: { status: 'approved', reviewedAt: { not: null }, reviewedBy: { not: null }, license: { not: null }, ...(kind ? { kind } : {}) },
       },
       select: {
         id: true, topics: true, publishedAt: true,
@@ -38,5 +31,34 @@ export class CuratedReferencesController {
       .map(({ id, reference, topics: matchedTopics, publishedAt }) => ({
         id, ...reference, topics: matchedTopics, publishedAt,
       }));
+  }
+
+  async findPublished(id: string) {
+    const candidate = await this.prisma.knowledgeCurationCandidate.findFirst({
+      where: {
+        id, status: 'published', publishedAt: { not: null }, publishedBy: { not: null },
+        reference: { status: 'approved', reviewedAt: { not: null }, reviewedBy: { not: null }, license: { not: null }, kind: 'repository' },
+      },
+      select: { id: true, reference: { select: { title: true, url: true, license: true } } },
+    });
+    if (!candidate) throw new NotFoundException('Referência publicada indisponível.');
+    return { id: candidate.id, ...candidate.reference };
+  }
+}
+
+@Controller('knowledge')
+export class CuratedReferencesController {
+  constructor(private readonly references: CuratedReferencesService) {}
+
+  @Get('references')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async search(@Query('topics') query: string) {
+    return this.references.search(parseKnowledgeTopics(query));
+  }
+
+  @Get('references/:id')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async getReference(@Param('id', ParseUUIDPipe) id: string) {
+    return this.references.findPublished(id);
   }
 }

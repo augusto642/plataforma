@@ -42,7 +42,7 @@ function makeMocks() {
       findFirst: jest.fn().mockResolvedValue({ id: 'user-1', email: 'student@example.com' }),
     },
     studentRepo: {
-      findFirst: jest.fn().mockResolvedValue({ user: { id: 'user-1', email: 'student@example.com' } }),
+      findMany: jest.fn().mockResolvedValue([{ user: { id: 'user-1', email: 'student@example.com' } }]),
     },
     activity: {
       findFirst: jest
@@ -351,7 +351,7 @@ describe('WebhooksController (fail-closed webhook)', () => {
   describe('identity anti-spoofing (email fallback removed)', () => {
     it('ignores the event when no StudentRepo binding exists, even if the commit author email matches a platform user', async () => {
       const prisma = makeMocks().prisma;
-      prisma.studentRepo.findFirst.mockResolvedValue(null);
+      prisma.studentRepo.findMany.mockResolvedValue([]);
       prisma.user.findFirst.mockResolvedValue(null);
       // E-mail do autor do commit casa com um usuário real da plataforma —
       // antes isso resolvia a identidade (spoofing via git config); agora não.
@@ -365,22 +365,47 @@ describe('WebhooksController (fail-closed webhook)', () => {
       expect(mocks.submissions.create).not.toHaveBeenCalled();
     });
 
-    it('resolves identity via StudentRepo binding by giteaUsername when repoFullName does not match', async () => {
+    it('does not resolve an unbound repository by username', async () => {
       const prisma = makeMocks().prisma;
-      prisma.studentRepo.findFirst.mockResolvedValue(null);
+      prisma.studentRepo.findMany.mockResolvedValue([]);
       prisma.user.findFirst.mockResolvedValue({ id: 'user-2', email: 'owner@example.com' });
       const { controller, mocks } = makeController({ prisma });
 
       const result = await invoke(controller);
 
-      expect(result).toEqual({ status: 'success', submissionId: 'sub-1' });
-      expect(prisma.user.findFirst).toHaveBeenCalledWith({
-        where: { studentRepos: { some: { giteaUsername: 'student1' } } },
-      });
-      expect(mocks.submissions.create).toHaveBeenCalledWith(
-        'user-2',
-        expect.objectContaining({ activityId: 'act-1' }),
-      );
+      expect(result).toEqual({ status: 'ignored', reason: 'User not recognized' });
+      expect(prisma.user.findFirst).not.toHaveBeenCalled();
+      expect(mocks.submissions.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects ambiguous repository bindings', async () => {
+      const prisma = makeMocks().prisma;
+      prisma.studentRepo.findMany.mockResolvedValue([
+        { user: { id: 'user-1' } }, { user: { id: 'user-2' } },
+      ]);
+      const { controller, mocks } = makeController({ prisma });
+      expect(await invoke(controller)).toEqual({ status: 'ignored', reason: 'User not recognized' });
+      expect(mocks.submissions.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects inconsistent owner and full repository name', async () => {
+      const { controller, mocks } = makeController();
+      const payload = buildPayload({ repository: {
+        name: 'activity-slug-student1',
+        full_name: 'someone-else/activity-slug-student1',
+        owner: { username: 'plataforma' },
+      } });
+      expect(await invoke(controller, { payload })).toEqual({ status: 'ignored', reason: 'Inconsistent repository identity' });
+      expect(mocks.submissions.create).not.toHaveBeenCalled();
+    });
+
+    it('does not fabricate a submission when no file is present or Gitea fails', async () => {
+      const { controller, mocks } = makeController();
+      mocks.gitea.getFileContent.mockResolvedValue(null);
+      expect(await invoke(controller)).toEqual({ status: 'ignored', reason: 'No submitted file found' });
+      mocks.gitea.getFileContent.mockRejectedValue(new Error('unavailable'));
+      await expect(invoke(controller)).rejects.toThrow('unavailable');
+      expect(mocks.submissions.create).not.toHaveBeenCalled();
     });
   });
 

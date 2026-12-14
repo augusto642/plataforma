@@ -29,7 +29,7 @@ export function usePublicCatalogQuery() {
     queryFn: async () => {
       const token = getGuestAgeEligibilityToken();
       if (!token) {
-        throw new Error('Confirme sua elegibilidade para acessar o catálogo de cursos.');
+        throw new Error('AGE_ELIGIBILITY_REQUIRED');
       }
       const res = await fetch(`${API_BASE}/courses/public-catalog`, {
         headers: { 'x-age-eligibility-token': token },
@@ -40,6 +40,23 @@ export function usePublicCatalogQuery() {
       }
       if (!res.ok) throw new Error('Falha ao carregar o catálogo de cursos.');
       return res.json();
+    },
+  });
+}
+
+export function usePublicTracksQuery() {
+  return useQuery({
+    queryKey: ['catalog-tracks'],
+    queryFn: async () => {
+      const token = getGuestAgeEligibilityToken();
+      if (!token) throw new Error('AGE_ELIGIBILITY_REQUIRED');
+      const response = await fetch(`${API_BASE}/catalog-tracks`, { headers: { 'x-age-eligibility-token': token } });
+      if (response.status === 401) {
+        clearGuestAgeEligibility();
+        throw new Error('AGE_ELIGIBILITY_REQUIRED');
+      }
+      if (!response.ok) throw new Error('Falha ao carregar as trilhas.');
+      return response.json();
     },
   });
 }
@@ -72,14 +89,26 @@ export function useCourseDetailQuery(courseId?: string) {
   });
 }
 
-export function useMyProgressQuery(enabled: boolean = true) {
+export function useMyProgressQuery(userId: string | undefined) {
   return useQuery({
-    queryKey: queryKeys.profile.progress,
+    queryKey: [...queryKeys.profile.progress, userId],
     queryFn: async () => {
       const res = await apiFetch(`${API_BASE}/users/me/progress`);
       if (!res.ok) throw new Error('Falha ao carregar o progresso.');
       return res.json();
     },
-    enabled,
+    enabled: Boolean(userId),
+  });
+}
+
+export function useKnowledgeMapQuery(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['adaptation', 'knowledge-map', userId],
+    queryFn: async () => {
+      const response = await apiFetch(`${API_BASE}/adaptation/knowledge-map`);
+      if (!response.ok) throw new Error('Falha ao carregar o mapa de conhecimento.');
+      return response.json();
+    },
+    enabled: Boolean(userId),
   });
 }

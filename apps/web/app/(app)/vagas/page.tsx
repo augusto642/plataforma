@@ -6,9 +6,11 @@ import { useAuth } from '../../context/AuthContext';
 import {
   getJobs,
   getMyMatches,
+  safeJobSourceUrl,
   type JobPosting,
   type TalentMatch,
 } from '../../lib/talent';
+import { JobLearningDetails } from './JobLearningDetails';
 
 /**
  * Fase 4 premium (desenho §5.1) — radar de vagas do aluno: vagas
@@ -21,31 +23,47 @@ export default function VagasPage() {
   const [jobs, setJobs] = useState<JobPosting[]>([]);
   const [matches, setMatches] = useState<TalentMatch[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [matchError, setMatchError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
   useEffect(() => {
     if (isLoading) return;
     if (!user) {
       setLoading(false);
+      setLoadedFor(null);
       return;
     }
+    let active = true;
+    setLoading(true);
+    setJobs([]);
+    setMatches([]);
+    setError(null);
+    setMatchError(null);
     (async () => {
       try {
-        setJobs(await getJobs());
+        const nextJobs = await getJobs();
+        if (!active) return;
+        setJobs(nextJobs);
         try {
-          setMatches(await getMyMatches());
-        } catch {
-          setMatches([]);
+          const nextMatches = await getMyMatches();
+          if (active) setMatches(nextMatches);
+        } catch (err) {
+          if (active) setMatchError(err instanceof Error ? err.message : 'Não foi possível carregar as compatibilidades.');
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Não foi possível carregar as vagas.');
+        if (active) setError(err instanceof Error ? err.message : 'Não foi possível carregar as vagas.');
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoadedFor(user.id);
+          setLoading(false);
+        }
       }
     })();
+    return () => { active = false; };
   }, [user, isLoading]);
 
-  if (isLoading || loading) {
+  if (isLoading || loading || (user && loadedFor !== user.id)) {
     return (
       <div className="min-h-screen bg-[#08080B] text-[#EDEDED] px-5 py-16">
         <div className="max-w-[720px] mx-auto text-sm text-zinc-400">Carregando…</div>
@@ -70,22 +88,22 @@ export default function VagasPage() {
       <div className="max-w-[720px] mx-auto">
         <h1 className="text-2xl font-bold">Radar de vagas</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Vagas agregadas e de empresas parceiras, compatíveis com as suas
-          skills comprovadas. O Talent Match amplia a sua visibilidade — não
-          garante emprego ou contratação.
+          Vagas agregadas e de empresas parceiras. A compatibilidade usa tags
+          associadas às atividades aprovadas e não comprova domínio nem garante contratação.
         </p>
         {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
 
         <h2 className="mt-8 text-lg font-semibold">Compatíveis com você</h2>
-        {matches.length === 0 ? (
+        {matchError ? <p role="alert" className="mt-2 text-sm text-red-400">{matchError}</p> : matches.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-400">
             Nenhuma vaga compatível por enquanto. Conclua atividades e projetos
-            para comprovar mais skills — o match usa só o que você já provou,
-            nunca o que você declarou.
+            para registrar mais evidências de prática.
           </p>
         ) : (
           <ul className="mt-3 space-y-3">
-            {matches.map(({ job, match }) => (
+            {matches.map(({ job, match }) => {
+              const sourceUrl = safeJobSourceUrl(job.externalUrl);
+              return (
               <li key={job.id} className="rounded-lg border border-zinc-800 p-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <strong>{job.title}</strong>
@@ -99,21 +117,22 @@ export default function VagasPage() {
                   {match.matchedSkills.join(', ') || '—'}
                 </p>
                 <p className="mt-1 text-sm">
-                  <span className="text-zinc-400">Falta comprovar: </span>
+                  <span className="text-zinc-400">Sem correspondência: </span>
                   {match.missingSkills.join(', ') || 'nenhuma'}
                 </p>
-                {job.externalUrl && (
-                  <a href={job.externalUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-[#8257E5] underline">
+                {sourceUrl && (
+                  <a href={sourceUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-[#8257E5] underline">
                     Ver vaga original
                   </a>
                 )}
+                <JobLearningDetails key={user.id} jobId={job.id} />
               </li>
-            ))}
+            ); })}
           </ul>
         )}
 
         <h2 className="mt-10 text-lg font-semibold">Todas as vagas abertas</h2>
-        {jobs.length === 0 ? (
+        {error ? null : jobs.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-400">Nenhuma vaga aberta no momento.</p>
         ) : (
           <ul className="mt-3 space-y-3">
@@ -125,6 +144,7 @@ export default function VagasPage() {
                   {matchedIds.has(job.id) ? ' · compatível com você' : ''}
                 </p>
                 <p className="mt-1 text-sm text-zinc-400">Skills: {job.skills.join(', ')}</p>
+                <JobLearningDetails key={user.id} jobId={job.id} />
               </li>
             ))}
           </ul>

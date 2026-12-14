@@ -89,4 +89,16 @@ describe('AdzunaJobsProvider', () => {
     expect(error.message).toMatch(/status 401/);
     expect(error.message).not.toContain('private-test-key');
   });
+
+  it('uses the current credentials from the administrative vault', async () => {
+    const secrets = { get: jest.fn(async (name: string) => name === 'ADZUNA_APP_ID' ? 'vault-id' : 'vault-key') };
+    const cache = { increment: jest.fn().mockResolvedValue(1) } as unknown as CacheService;
+    const provider = new AdzunaJobsProvider(config({ JOB_RESEARCH_DAILY_BUDGET: '3' }), cache, secrets as never);
+    const fetch = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ results: [] }) } as Response);
+    expect(await provider.isConfigured()).toBe(true);
+    await provider.searchDocuments({ goal: 'frontend' });
+    const url = new URL(String(fetch.mock.calls[0][0]));
+    expect(url.searchParams.get('app_id')).toBe('vault-id');
+    expect(url.searchParams.get('app_key')).toBe('vault-key');
+  });
 });

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { createHash } from 'crypto';
@@ -282,6 +283,19 @@ describe('AuthService - email verification (C5)', () => {
       expect(err.status).toBe(HttpStatus.TOO_MANY_REQUESTS);
     }
     expect(mailer.sendVerificationCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('informa falha de envio sem registrar e-mail ou mensagem do provedor', async () => {
+    const log = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    seedUnverifiedUser();
+    mailer.sendVerificationCode.mockRejectedValue(new Error('Falha para novo@exemplo.com'));
+
+    await expect(auth.resendCode('novo@exemplo.com')).rejects.toMatchObject({
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+    });
+    expect(log).toHaveBeenCalledWith('Failed to resend verification code for user user-1.');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('novo@exemplo.com');
+    log.mockRestore();
   });
 
   it('resend após o cooldown invalida o código antigo e envia um novo', async () => {

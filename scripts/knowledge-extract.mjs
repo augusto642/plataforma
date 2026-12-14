@@ -24,7 +24,6 @@
  * de LLM existe em scripts/: o script só orquestra (download→ASR→resumo→
  * lição) e o resumo vive no serviço da API.
  */
-import { loadBudget, resolveBudgetDir } from './pipeline-budget.mjs';
 import { execFileSync, execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, renameSync } from 'node:fs';
@@ -33,6 +32,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateKnowledge } from './validate-knowledge.mjs';
 import { createDriveClient, parseServiceAccountCredentials } from './drive-client.mjs';
+import { getDriveCredentials } from './knowledge-drive-secret.mjs';
 
 export function slugifyFileName(name) {
   return name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\.mp4$/i, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
@@ -174,7 +174,9 @@ export async function extractOne(entry, { download, transcribe, summarize, lesso
 let resolvedPythonBin;
 export function resolvePythonBin() {
   if (resolvedPythonBin) return resolvedPythonBin;
-  for (const candidate of ['python3', 'python']) {
+  const localVenv = resolve(fileURLToPath(new URL('../data/asr-venv/', import.meta.url)),
+    process.platform === 'win32' ? 'Scripts\\python.exe' : 'bin/python');
+  for (const candidate of [...(existsSync(localVenv) ? [localVenv] : []), 'python3', 'python']) {
     try {
       const out = execFileSync(candidate, ['--version'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'] });
       if (/Python 3\./.test(out || '')) {
@@ -197,7 +199,7 @@ export function summarizeWithPipeline(asrText, entry, { pipelineMain } = {}) {
       try { resolvePromise(JSON.parse(stdout)); }
       catch { reject(new Error(`pipeline de resumo devolveu saída inválida: ${stdout.slice(0, 200)}`)); }
     });
-    child.stdin.end(JSON.stringify({ transcript: asrText, fileName: entry.fileName, courseName: entry.courseName || entry.courseSlug }));
+    child.stdin.end(JSON.stringify({ transcript: asrText, fileName: entry.fileName, courseName: entry.courseName || entry.courseSlug, allowedTopics: entry.allowedTopics }));
   });
 }
 
@@ -235,40 +237,8 @@ export function buildSummaryPrompt(asrText, entry, topicTags) {
   ].join('\n');
 }
 
-function stripJsonFences(text) {
-  const t = (text || '').trim();
-  const m = t.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/);
-  return m ? m[1].trim() : t;
-}
-
-export function summarizeWithGeminiHelper(asrText, entry, { helperPath, model = 'gemini-3.5-flash-lite', maxTokens = 1024, topicTags, pythonBin = resolvePythonBin() } = {}) {
-  const tags = topicTags || loadTopicTags();
-  const helper = helperPath || process.env.GEMINI_HELPER || resolve(fileURLToPath(new URL('../../custom-connectors/custom.gemini/bin/gemini.py', import.meta.url)));
-  const prompt = buildSummaryPrompt(asrText, entry, tags);
-  return new Promise((resolvePromise, reject) => {
-    execFile(pythonBin, [helper, 'generate', '--prompt', prompt, '--model', model, '--max-tokens', String(maxTokens)], { maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) { reject(new Error(`resumo via Gemini falhou: ${stderr?.toString().slice(0, 300) || err.message}`)); return; }
-      try {
-        const out = JSON.parse(stdout);
-        if (out.http_status !== 200) throw new Error(`Gemini devolveu HTTP ${out.http_status}`);
-        const parsed = JSON.parse(stripJsonFences(out.text));
-        if (!parsed.summary || typeof parsed.summary !== 'string' || !parsed.summary.trim()) throw new Error('resumo Gemini vazio');
-        if (parsed.summary.length > 1200) throw new Error(`resumo Gemini >1200 chars (${parsed.summary.length})`);
-        const allowed = new Set(tags);
-        const topics = (Array.isArray(parsed.topics) ? parsed.topics : []).filter((t) => allowed.has(t)).slice(0, 8);
-        if (topics.length === 0) throw new Error('resumo Gemini sem nenhum tópico do universo da espinha');
-        const prerequisites = (Array.isArray(parsed.prerequisites) ? parsed.prerequisites : []).filter((t) => allowed.has(t));
-        const difficulty = ['beginner', 'intermediate', 'advanced'].includes(parsed.difficulty) ? parsed.difficulty : 'beginner';
-        resolvePromise({
-          summary: parsed.summary, topics, prerequisites,
-          keyExamples: (Array.isArray(parsed.keyExamples) ? parsed.keyExamples : []).slice(0, 2),
-          difficulty, usage: out.usage || null,
-        });
-      } catch (e) {
-        reject(new Error(`resumo Gemini inválido: ${e.message}`));
-      }
-    });
-  });
+export async function summarizeWithGeminiHelper() {
+  throw new Error('gemini-helper removido: use summarizeWithPipeline e o orçamento transacional do gateway.');
 }
 
 export function checkAsrAvailable(pythonBin = resolvePythonBin()) {
@@ -286,11 +256,11 @@ export function checkAsrAvailable(pythonBin = resolvePythonBin()) {
  * (o chamador mede RTF = transcribeSeconds / durationSeconds).
  * O binário do venv é o caminho PEP 668: nunca --break-system-packages.
  */
-export function transcribeWithFasterWhisper(videoPath, { pythonBin = resolvePythonBin(), model = 'small' } = {}) {
+export function transcribeWithFasterWhisper(videoPath, { pythonBin = resolvePythonBin(), model = 'small', timeout = 2 * 60 * 60 * 1000 } = {}) {
   const script = resolve(fileURLToPath(new URL('./transcribe.py', import.meta.url)));
   return new Promise((resolvePromise, reject) => {
     const started = Date.now();
-    execFile(pythonBin, [script, '--video', videoPath, '--model', model], { maxBuffer: 50 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(pythonBin, [script, '--video', videoPath, '--model', model], { maxBuffer: 50 * 1024 * 1024, timeout }, (err, stdout, stderr) => {
       if (err) { reject(new Error(`ASR falhou: ${stderr?.toString().slice(0, 300) || err.message}`)); return; }
       try {
         const out = JSON.parse(stdout);
@@ -305,9 +275,9 @@ if (isMain) {
   const args = process.argv.slice(2);
   if (args.includes('--help') || args.includes('-h')) {
     console.log([
-      'Uso: node scripts/knowledge-extract.mjs --sample <json> [--folder <folderId>] [--only <driveFileId>] [--limit N] [--model small] [--asr-python <bin>] [--summarizer pipeline|gemini-helper] [--partial]',
+      'Uso: node scripts/knowledge-extract.mjs --sample <json> [--folder <folderId>] [--only <driveFileId>] [--limit N] [--model small] [--asr-python <bin>] [--summarizer pipeline] [--partial]',
       'Extração idempotente por registro: amostra (checkpoint) ou registro pending/changed.',
-      'Sem Q1 (credencial Drive) ou Q4 (ASR) o comando recusa fail-closed e NENHUM vídeo é baixado.',
+      'Sem credencial Drive ou ASR o comando recusa fail-closed e NENHUM vídeo é baixado.',
       'Extração em massa proibida antes de D3: rode sempre com --sample (checkpoint) ou --only.',
       '--folder: usa as CÓPIAS da pasta (Drive pessoal) em vez dos ids do sample.json, casando por título.',
       '--partial: com --folder, segue só com as cópias casadas quando faltam cópias (rodada de TESTE); sem ele, falta aborta fail-closed.',
@@ -321,19 +291,14 @@ if (isMain) {
   const lessonsDir = join(repoRoot, 'content/knowledge/lessons');
   const registryPath = join(repoRoot, 'content/knowledge/extraction-registry.json');
   try {
-    // R4 (rodada 3, complemento): o orçamento do pipeline é consultado
-    // ANTES de qualquer bloqueador (Q1/Q4) — teto esgotado ⇒ PAUSA com
-    // saída 0 e relatório, sem extrair, sem furar cota de aluno. Retomar
-    // = rodar de novo após o teto renovar (o registro pula o já feito).
-    const budget = loadBudget(resolveBudgetDir());
-    if (budget.used >= budget.cap) {
-      console.log(`knowledge-extract: PAUSADO — orçamento do pipeline esgotado (${budget.used}/${budget.cap} chamadas em ${budget.date}); nada extraído, nenhuma cota de aluno usada. Retome após o teto renovar ou ser aprovado novo teto (Q7).`);
-      process.exit(0);
+    if ((get('--summarizer') || process.env.SUMMARIZER || 'pipeline') !== 'pipeline') {
+      throw new Error('Use --summarizer pipeline: todo resumo exige reserva transacional no gateway da API.');
     }
-    if (!process.env.GOOGLE_DRIVE_CREDENTIALS) {
-      throw new Error('BLOQUEADOR Q1: GOOGLE_DRIVE_CREDENTIALS ausente — download do Drive impossível sem credencial fornecida pelo Augusto. Nenhum vídeo foi baixado, nenhuma credencial foi improvisada.');
+    const driveCredentials = await getDriveCredentials();
+    if (!driveCredentials) {
+      throw new Error('Credencial Drive ausente no painel e no ambiente. Nenhum vídeo foi baixado.');
     }
-    const credentials = parseServiceAccountCredentials(process.env.GOOGLE_DRIVE_CREDENTIALS);
+    const credentials = parseServiceAccountCredentials(driveCredentials);
     const drive = createDriveClient(credentials);
     const pythonBin = process.env.ASR_PYTHON || get('--asr-python') || resolvePythonBin();
     const model = get('--model') || 'small';
@@ -403,8 +368,6 @@ if (isMain) {
       try {
         let asrTiming = null;
         let summaryUsage = null;
-        const summarizerKind = get('--summarizer') || process.env.SUMMARIZER || 'pipeline';
-        if (!['pipeline', 'gemini-helper'].includes(summarizerKind)) throw new Error(`--summarizer inválido: ${summarizerKind} (use pipeline ou gemini-helper)`);
         const download = async (e, work) => {
           const dest = join(work, 'video.mp4');
           await drive.downloadFile(e.driveFileId, dest, e.sizeBytes ?? null);
@@ -416,9 +379,7 @@ if (isMain) {
           return { text: out.text, durationSeconds: out.durationSeconds };
         };
         const summarize = async (text, e) => {
-          const s = summarizerKind === 'gemini-helper'
-            ? await summarizeWithGeminiHelper(text, e)
-            : await summarizeWithPipeline(text, e);
+          const s = await summarizeWithPipeline(text, e);
           summaryUsage = s.usage || null;
           return s;
         };

@@ -249,43 +249,25 @@ export class WebhooksController {
       };
     }
 
-    const giteaUsername = repoMatch.groups?.username || '';
-
-    // 8. Authoritative identity mapping via StudentRepo relation ONLY.
-    // O fallback anterior por e-mail do autor do commit foi REMOVIDO: o e-mail
-    // vem do git config local (campo arbitrário controlável pelo aluno), o que
-    // permitia spoofing de identidade para criar submissões em nome de outros.
-    const studentRepo = this.prisma.studentRepo
-      ? await this.prisma.studentRepo.findFirst({
-          where: {
-            OR: [
-              { repoFullName },
-              { giteaUsername, repoFullName: `${payload.repository?.owner?.username || ''}/${repoName}` },
-            ],
-          },
-          include: { user: true },
-        })
-      : null;
-
-    let user = studentRepo?.user ?? null;
-
-    if (!user && giteaUsername) {
-      // Vínculo legítimo: usuário dono de um StudentRepo com este giteaUsername.
-      user = await this.prisma.user.findFirst({
-        where: {
-          studentRepos: {
-            some: { giteaUsername },
-          },
-        },
-      });
+    const repoOwner = payload.repository?.owner?.username;
+    if (!repoOwner || repoFullName !== `${repoOwner}/${repoName}`) {
+      return { status: 'ignored', reason: 'Inconsistent repository identity' };
     }
 
-    if (!user) {
+    // Legacy data can contain the same repository bound to multiple students.
+    // Neither its name nor a commit author identifies which binding is correct.
+    const bindings = await this.prisma.studentRepo.findMany({
+      where: { repoFullName },
+      include: { user: true },
+      take: 2,
+    });
+    if (bindings.length !== 1) {
       this.logger.warn(
-        `No StudentRepo binding found for Gitea repo ${repoFullName}; ignoring event`,
+        `Gitea repo ${repoFullName} has no unique StudentRepo binding; ignoring event`,
       );
       return { status: 'ignored', reason: 'User not recognized' };
     }
+    const user = bindings[0].user;
 
     this.logger.log(
       `Received Gitea push webhook for repo ${repoName}, commit ${commitSha}, user ${user.id}`,
@@ -346,10 +328,6 @@ export class WebhooksController {
     }
 
     // 11. Fetch file content according to activity language.
-    const repoOwner =
-      payload.repository?.owner?.username ||
-      this.config.get<string>('GITEA_ORG', 'plataforma');
-
     let studentCode = '';
     let candidateFilenames = ['solution.js', 'index.js'];
     if (activity.language === 'python') {
@@ -372,11 +350,14 @@ export class WebhooksController {
           studentCode = fileContent;
           break;
         }
-      } catch {}
+      } catch (error) {
+        this.logger.warn(`Failed to read submitted file from Gitea: ${(error as Error).name}`);
+        throw error;
+      }
     }
 
     if (!studentCode) {
-      studentCode = activity.initialCode || '// Solucao enviada via Git commit';
+      return { status: 'ignored', reason: 'No submitted file found' };
     }
 
     // 12. Create submission, treating P2002 (concurrent processing) as idempotent.

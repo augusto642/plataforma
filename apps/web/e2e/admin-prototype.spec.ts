@@ -1,0 +1,402 @@
+import { expect, test } from '@playwright/test';
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test('prototype filters example metrics and searches people without administrative requests', async ({ page }) => {
+  const adminRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/admin/')) adminRequests.push(request.url());
+  });
+  await page.goto('/prototype/admin');
+  await expect(page.getByText('Protótipo · dados fictícios')).toBeVisible();
+  const indicators = page.getByLabel('Indicadores principais');
+  await expect(indicators.getByText('428', { exact: true })).toBeVisible();
+  await expect(indicators.getByRole('img', { name: 'Taxa de aprovação: 78%' })).toBeVisible();
+  await expect(indicators.getByRole('img', { name: /Envios de código por intervalo: Sem 1 87/ })).toBeVisible();
+  await page.getByLabel('Período das métricas').selectOption('7 dias');
+  await expect(indicators.getByText('205', { exact: true })).toBeVisible();
+  await expect(indicators.getByRole('img', { name: 'Taxa de aprovação: 76%' })).toBeVisible();
+  await expect(indicators.getByRole('img', { name: /Envios de código por intervalo: Seg 23/ })).toBeVisible();
+  await expect(page.getByText('Envios de código', { exact: true }).first()).toBeVisible();
+  const chart = page.getByRole('region', { name: 'Atividade na plataforma' });
+  await chart.getByRole('button', { name: 'Seg: 58 pessoas ativas e 23 envios' }).click();
+  await expect(chart.getByText('Seg · intervalo selecionado')).toBeVisible();
+  const series = chart.getByRole('group', { name: 'Séries do gráfico' });
+  await series.getByRole('button', { name: 'Envios', exact: true }).click();
+  await expect(series.getByRole('button', { name: 'Envios', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(chart.locator('[aria-live="polite"]')).toContainText('Envios 23');
+  await page.getByLabel('Período das métricas').selectOption('30 dias');
+  await expect(chart.getByText('Sem 4 · intervalo selecionado')).toBeVisible();
+  await expect(chart.locator('[aria-live="polite"]')).toContainText('Envios 133');
+  await page.getByLabel('Período das métricas').selectOption('7 dias');
+  await page.getByText('Ver valores do gráfico').click();
+  await expect(page.getByText('Seg: 58 pessoas ativas · 23 envios')).toBeVisible();
+  await page.getByLabel('Buscar alunos ou trilhas').fill('marina');
+  await expect(page.getByText('Marina Costa')).toBeVisible();
+  await expect(page.getByText('Lucas Ferreira')).toHaveCount(0);
+  await page.getByLabel('Buscar alunos ou trilhas').fill('inexistente');
+  await expect(page.getByRole('status')).toContainText('Nenhum aluno encontrado');
+  await page.getByRole('button', { name: /Conhecimento Acesse revisão e curadoria/ }).click();
+  await expect(page.getByRole('heading', { name: 'Conhecimento (KMS)' })).toBeVisible();
+  expect(adminRequests).toEqual([]);
+});
+
+test('all administrative modules are accessible and simulations remain local', async ({ page }) => {
+  const adminRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/admin/')) adminRequests.push(request.url());
+  });
+  await page.goto('/prototype/admin');
+  const navigation = page.getByRole('navigation', { name: 'Navegação do protótipo' });
+  const modules = [
+    'Gestão de Usuários', 'Instrutores', 'Organizações', 'Cursos & Desafios', 'Atividades', 'Trilhas',
+    'Certificados', 'Moderação', 'Mensagens de contato', 'Cobrança e assinaturas', 'Funil de Conversão',
+    'Salas de IA', 'Conhecimento (KMS)', 'Saúde do Sistema', 'Auditoria',
+  ];
+  for (const name of modules) {
+    await navigation.getByRole('button', { name, exact: true }).click();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: `Registros de ${name}` })).toBeVisible();
+  }
+  await navigation.getByRole('button', { name: 'Gestão de Usuários', exact: true }).click();
+  await page.getByRole('button', { name: 'Alterar papel: Marina Costa' }).click();
+  await page.getByLabel('Papel demonstrativo').selectOption('Instrutor');
+  await page.getByRole('button', { name: 'Concluir demonstração' }).click();
+  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Marina Costa' }) }).getByText('Instrutor')).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('atualizado somente na demonstração');
+  await navigation.getByRole('button', { name: 'Organizações', exact: true }).click();
+  await page.getByRole('button', { name: 'Criar organização' }).click();
+  await page.getByLabel('Nome do registro demonstrativo').fill('Equipe fictícia');
+  await page.getByRole('button', { name: 'Adicionar à demonstração' }).click();
+  await expect(page.getByText('Equipe fictícia', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Gerenciar membros: Equipe fictícia' }).click();
+  await expect(page.getByRole('region', { name: 'Gerenciar membros — demonstração' })).toContainText('não executa operações');
+  await page.getByRole('button', { name: 'Concluir demonstração' }).click();
+  await expect(page.getByRole('status')).toContainText('Nenhum dado foi alterado');
+  await navigation.getByRole('button', { name: 'Auditoria', exact: true }).click();
+  await navigation.getByRole('button', { name: 'Organizações', exact: true }).click();
+  await expect(page.getByText('Equipe fictícia', { exact: true })).toHaveCount(0);
+  expect(adminRequests).toEqual([]);
+});
+
+test('user directory filters and simulated changes stay local', async ({ page }) => {
+  const adminRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/admin/')) adminRequests.push(request.url());
+  });
+  await page.goto('/prototype/admin');
+  const navigation = page.getByRole('navigation', { name: 'Navegação do protótipo' });
+  await navigation.getByRole('button', { name: 'Gestão de Usuários', exact: true }).click();
+  const directory = page.getByRole('region', { name: 'Registros de Gestão de Usuários' });
+  await page.getByLabel('Buscar usuários').fill('RAFAEL@');
+  await expect(directory.getByRole('heading', { name: 'Rafael Oliveira' })).toBeVisible();
+  await expect(directory.getByRole('heading', { name: 'Marina Costa' })).toHaveCount(0);
+  await page.getByLabel('Filtrar por plano').selectOption('Career');
+  await expect(directory.getByRole('status')).toContainText('Nenhum usuário');
+  await directory.getByRole('button', { name: 'Limpar filtros' }).click();
+  await page.getByLabel('Filtrar por papel').selectOption('Aluno');
+  await page.getByLabel('Filtrar por plano').selectOption('Career');
+  await expect(directory.getByRole('heading', { name: 'Camila Souza' })).toBeVisible();
+  await expect(directory.getByRole('heading', { name: 'Rafael Oliveira' })).toHaveCount(0);
+  await page.getByLabel('Filtrar por papel').selectOption('Todos');
+  await page.getByLabel('Filtrar por plano').selectOption('Todos');
+  await page.getByRole('button', { name: 'Alterar plano: Marina Costa' }).click();
+  await page.getByLabel('Plano demonstrativo').selectOption('Pro');
+  await page.getByRole('button', { name: 'Concluir demonstração' }).click();
+  await expect(directory.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Marina Costa' }) }).getByText('Pro', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cadastrar instrutor', exact: true }).click();
+  await page.getByLabel('Nome do instrutor').fill('Instrutora Exemplo');
+  await page.getByLabel('E-mail demonstrativo').fill('marina@example.test');
+  await page.getByRole('button', { name: 'Adicionar à demonstração' }).click();
+  await expect(page.getByRole('region', { name: 'Cadastrar instrutor — demonstração' }).getByRole('alert')).toContainText('já está na lista');
+  await page.getByLabel('E-mail demonstrativo').fill('instrutora@example.test');
+  await page.getByRole('button', { name: 'Adicionar à demonstração' }).click();
+  await expect(directory.getByRole('heading', { name: 'Instrutora Exemplo' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Resumo dos usuários de exemplo' })).toContainText('6');
+  await navigation.getByRole('button', { name: 'Auditoria', exact: true }).click();
+  await navigation.getByRole('button', { name: 'Gestão de Usuários', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Instrutora Exemplo' })).toHaveCount(0);
+  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Marina Costa' }) }).getByText('Gratuito', { exact: true })).toBeVisible();
+  expect(adminRequests).toEqual([]);
+});
+
+test('instructor directory filters, course details and simulated registration', async ({ page }) => {
+  const adminRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/admin/')) adminRequests.push(request.url());
+  });
+  await page.goto('/prototype/admin');
+  const navigation = page.getByRole('navigation', { name: 'Navegação do protótipo' });
+  await navigation.getByRole('button', { name: 'Instrutores', exact: true }).click();
+  const directory = page.getByRole('region', { name: 'Registros de Instrutores' });
+  await page.getByLabel('Buscar instrutores').fill('LIA@');
+  await expect(directory.getByRole('heading', { name: 'Lia Santos' })).toBeVisible();
+  await expect(directory.getByRole('heading', { name: 'Bruno Lima' })).toHaveCount(0);
+  await page.getByLabel('Filtrar por cursos').selectOption('Sem cursos');
+  await expect(directory.getByRole('status')).toContainText('Nenhum instrutor');
+  await directory.getByRole('button', { name: 'Limpar filtros' }).click();
+  await page.getByLabel('Filtrar por cursos').selectOption('Sem cursos');
+  await expect(directory.getByRole('heading', { name: 'Ana Rocha' })).toBeVisible();
+  await expect(directory.getByRole('heading', { name: 'Lia Santos' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Consultar cursos: Ana Rocha' }).click();
+  await expect(directory.getByText('Nenhum curso vinculado nesta demonstração.')).toBeVisible();
+  await page.getByLabel('Filtrar por cursos').selectOption('Com cursos');
+  await page.getByRole('button', { name: 'Consultar cursos: Lia Santos' }).click();
+  await expect(directory.getByText('Fundamentos de Python')).toBeVisible();
+  await page.getByRole('button', { name: 'Cadastrar instrutor', exact: true }).click();
+  await page.getByLabel('Nome do instrutor').fill('Instrutora Exemplo');
+  await page.getByLabel('E-mail demonstrativo').fill('lia@example.test');
+  await page.getByRole('button', { name: 'Adicionar à demonstração' }).click();
+  await expect(page.getByRole('region', { name: 'Cadastrar instrutor — demonstração' }).getByRole('alert')).toContainText('já está na lista');
+  await page.getByLabel('E-mail demonstrativo').fill('instrutora@example.test');
+  await page.getByRole('button', { name: 'Adicionar à demonstração' }).click();
+  await expect(directory.getByRole('heading', { name: 'Instrutora Exemplo' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Resumo dos instrutores de exemplo' })).toContainText('4');
+  await navigation.getByRole('button', { name: 'Auditoria', exact: true }).click();
+  await navigation.getByRole('button', { name: 'Instrutores', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Instrutora Exemplo' })).toHaveCount(0);
+  expect(adminRequests).toEqual([]);
+});
+
+test('enhanced administrative modules filter and update example records locally', async ({ page }) => {
+  const adminRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/admin/')) adminRequests.push(request.url());
+  });
+  await page.goto('/prototype/admin');
+  const nav = page.getByRole('navigation', { name: 'Navegação do protótipo' });
+  await nav.getByRole('button', { name: 'Organizações', exact: true }).click();
+  await page.getByLabel('Buscar registros').fill('horizonte');
+  await expect(page.getByRole('heading', { name: 'Escola Exemplo' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Editar organização: Equipe Horizonte' }).click();
+  await page.getByLabel('Nome demonstrativo').fill('Equipe Aurora');
+  await page.getByRole('button', { name: 'Concluir demonstração' }).click();
+  await page.getByLabel('Buscar registros').fill('');
+  await expect(page.getByRole('heading', { name: 'Equipe Aurora' })).toBeVisible();
+  await nav.getByRole('button', { name: 'Cursos & Desafios', exact: true }).click();
+  await page.getByRole('button', { name: 'Excluir curso: JavaScript inicial' }).click();
+  await page.getByRole('button', { name: 'Concluir demonstração' }).click();
+  await expect(page.getByRole('heading', { name: 'JavaScript inicial' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Resumo de Cursos & Desafios' })).toContainText('2');
+  await nav.getByRole('button', { name: 'Atividades', exact: true }).click();
+  await page.getByRole('button', { name: 'Criar atividade', exact: true }).click();
+  await page.getByLabel('Nome do registro demonstrativo').fill('Atividade de exemplo');
+  await page.getByRole('button', { name: 'Adicionar à demonstração' }).click();
+  await page.getByLabel('Filtrar por situação').selectOption('Simulado');
+  await expect(page.getByRole('heading', { name: 'Atividade de exemplo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Variáveis e tipos' })).toHaveCount(0);
+  await nav.getByRole('button', { name: 'Trilhas', exact: true }).click();
+  await page.getByLabel('Filtrar por situação').selectOption('Rascunho');
+  await page.getByRole('button', { name: 'Publicar trilha: Python do zero' }).click();
+  await page.getByRole('button', { name: 'Concluir demonstração' }).click();
+  await expect(page.getByRole('button', { name: 'Publicar trilha: Python do zero' })).toBeDisabled();
+  await expect(page.getByLabel('Filtrar por situação')).toHaveValue('Todos');
+  await nav.getByRole('button', { name: 'Certificados', exact: true }).click();
+  const certificate = page.getByRole('region', { name: 'Certificado demonstrativo: Fundamentos de programação' });
+  await expect(certificate).toContainText('Camila Souza');
+  await expect(certificate).toContainText('Fundamentos de programação');
+  await expect(certificate).toContainText('Exemplo · sem validade');
+  await expect(certificate).toContainText('Não possui código de verificação');
+  await expect(page.getByRole('region', { name: 'Certificado demonstrativo: Lógica de programação' })).toContainText('Marina Costa');
+  await page.getByRole('button', { name: 'Revogar certificado: Fundamentos de programação' }).click();
+  await page.getByRole('button', { name: 'Concluir demonstração' }).click();
+  await expect(page.getByRole('button', { name: 'Revogar certificado: Fundamentos de programação' })).toBeDisabled();
+  await page.getByLabel('Filtrar por situação').selectOption('Revogado');
+  await expect(page.getByRole('heading', { name: 'Lógica de programação' })).toHaveCount(0);
+  await page.getByLabel('Buscar registros').fill('inexistente');
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await expect(page.getByRole('heading', { name: 'Lógica de programação' })).toBeVisible();
+  await nav.getByRole('button', { name: 'Organizações', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Equipe Horizonte' })).toBeVisible();
+  expect(adminRequests).toEqual([]);
+});
+
+test('relationship, business and operations modules keep demonstrations local', async ({ page }) => {
+  const adminRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/admin/')) adminRequests.push(request.url());
+  });
+  await page.goto('/prototype/admin');
+  const nav = page.getByRole('navigation', { name: 'Navegação do protótipo' });
+  await nav.getByRole('button', { name: 'Moderação', exact: true }).click();
+  await page.getByRole('button', { name: 'Ocultar publicação: Publicação sinalizada' }).click();
+  await expect(page.getByRole('region', { name: 'Ocultar publicação — demonstração' })).toContainText('Conteúdo de exemplo');
+  await page.getByRole('button', { name: 'Concluir demonstração' }).click();
+  await expect(page.getByRole('button', { name: 'Dispensar denúncia: Publicação sinalizada' })).toBeDisabled();
+  await page.getByLabel('Filtrar por situação').selectOption('Ocultada');
+  await expect(page.getByRole('heading', { name: 'Comentário sinalizado' })).toHaveCount(0);
+  await nav.getByRole('button', { name: 'Mensagens de contato', exact: true }).click();
+  await page.getByRole('button', { name: 'Ler mensagem: Informações sobre equipes' }).click();
+  await expect(page.getByRole('region', { name: 'Ler mensagem — demonstração' })).toContainText('opções da plataforma para uma equipe');
+  await page.getByRole('button', { name: 'Concluir demonstração' }).click();
+  await expect(page.getByRole('status')).toContainText('Nenhum dado foi alterado');
+  await nav.getByRole('button', { name: 'Cobrança e assinaturas', exact: true }).click();
+  await page.getByLabel('Filtrar por situação').selectOption('Pendente');
+  await expect(page.getByRole('heading', { name: 'Plano Pro' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Consultar assinatura: Plano Career' }).click();
+  await expect(page.getByRole('region', { name: 'Consultar assinatura — demonstração' })).toContainText('nenhuma cobrança ou pagamento');
+  await nav.getByRole('button', { name: 'Funil de Conversão', exact: true }).click();
+  const funnelSummary = page.getByRole('region', { name: 'Resumo de Funil de Conversão' });
+  await expect(funnelSummary.getByRole('article').filter({ hasText: 'Visitas ao cadastro' })).toContainText('1.000');
+  await expect(funnelSummary.getByRole('article').filter({ hasText: 'Cadastros iniciados' })).toContainText('420');
+  await expect(funnelSummary.getByRole('article').filter({ hasText: 'Matrículas' })).toContainText('180');
+  const funnel = page.getByRole('region', { name: 'Funil ilustrativo' });
+  await expect(funnel).toContainText('1.000 · 100%');
+  await expect(funnel).toContainText('420 · 42%');
+  await expect(funnel).toContainText('180 · 18%');
+  await page.getByRole('button', { name: 'Consultar etapa: Matrículas' }).click();
+  await expect(page.getByRole('region', { name: 'Consultar etapa — demonstração' })).toContainText('180 no período ilustrativo');
+  await nav.getByRole('button', { name: 'Salas de IA', exact: true }).click();
+  await page.getByRole('button', { name: 'Criar sala', exact: true }).click();
+  await page.getByLabel('Nome do registro demonstrativo').fill('Sala de exemplo');
+  await page.getByRole('button', { name: 'Adicionar à demonstração' }).click();
+  await page.getByRole('button', { name: 'Editar sala: Sala de exemplo' }).click();
+  await page.getByLabel('Nome demonstrativo').fill('Sala de lógica');
+  await page.getByRole('button', { name: 'Concluir demonstração' }).click();
+  await expect(page.getByRole('heading', { name: 'Sala de lógica' })).toBeVisible();
+  await nav.getByRole('button', { name: 'Saúde do Sistema', exact: true }).click();
+  await page.getByRole('button', { name: 'Ver diagnóstico: Executor de código' }).click();
+  await expect(page.getByRole('region', { name: 'Ver diagnóstico — demonstração' })).toContainText('não consulta nem executa o sandbox');
+  await nav.getByRole('button', { name: 'Auditoria', exact: true }).click();
+  await page.getByRole('button', { name: 'Ver detalhes: Atualização de papel' }).click();
+  await expect(page.getByRole('region', { name: 'Ver detalhes — demonstração' })).toContainText('sem usuário, data ou identificador real');
+  await nav.getByRole('button', { name: 'Salas de IA', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Sala de lógica' })).toHaveCount(0);
+  expect(adminRequests).toEqual([]);
+});
+
+test('knowledge workspace edits and connects example notes locally', async ({ page }) => {
+  const adminRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/^\/(?:api\/)?admin(?:\/|$)/.test(new URL(request.url()).pathname)) adminRequests.push(request.url());
+  });
+  await page.goto('/prototype/admin');
+  const nav = page.getByRole('navigation', { name: 'Navegação do protótipo' });
+  await nav.getByRole('button', { name: 'Conhecimento (KMS)', exact: true }).click();
+  const explorer = page.getByRole('region', { name: 'Registros de Conhecimento (KMS)' });
+  const selected = page.getByRole('region', { name: 'Nota selecionada' });
+  const connections = page.getByRole('complementary', { name: 'Conexões da nota' });
+  await expect(connections).toContainText('Referências a esta nota (2)');
+  await selected.getByRole('button', { name: 'Funções em Python' }).click();
+  await expect(page.getByLabel('Título da nota')).toHaveValue('Funções em Python');
+  await expect(connections).toContainText('Fundamentos de Python');
+  await page.getByLabel('Buscar notas').fill('repetição');
+  await expect(explorer.getByRole('button', { name: /Estruturas de repetição/ })).toBeVisible();
+  await expect(explorer.getByRole('button', { name: /Fundamentos de Python/ })).toBeVisible();
+  await page.getByLabel('Buscar notas').fill('condições de parada');
+  await expect(explorer.getByRole('button', { name: /Fundamentos de Python/ })).toHaveCount(0);
+  await page.getByLabel('Buscar notas').fill('');
+  await explorer.getByRole('button', { name: '#funções' }).click();
+  await expect(explorer.getByRole('button', { name: /Estruturas de repetição/ })).toHaveCount(0);
+  await explorer.getByRole('button', { name: '#funções' }).click();
+  await page.getByRole('button', { name: 'Nova nota' }).click();
+  await page.getByLabel('Título da nota').fill('Funções em Python');
+  await page.getByRole('button', { name: 'Atualizar título' }).click();
+  await expect(selected.getByRole('alert')).toContainText('Já existe');
+  await page.getByLabel('Título da nota').fill('Plano de estudos');
+  await page.getByRole('button', { name: 'Atualizar título' }).click();
+  await page.getByLabel('Conteúdo demonstrativo').fill('# Plano\n- Ver [[Funções em Python]].\n#estudos');
+  await page.getByLabel('Organização demonstrativa').selectOption('Em revisão');
+  await page.getByRole('button', { name: 'Adicionar aos favoritos' }).click();
+  await page.getByRole('button', { name: 'Visualizar', exact: true }).click();
+  await selected.getByRole('button', { name: 'Funções em Python' }).click();
+  await expect(connections).toContainText('Plano de estudos');
+  await connections.getByRole('button', { name: 'Plano de estudos' }).click();
+  await expect(page.getByLabel('Organização demonstrativa')).toHaveValue('Em revisão');
+  await explorer.getByRole('button', { name: 'Favoritas', exact: true }).click();
+  await expect(explorer.getByRole('button', { name: /Plano de estudos/ })).toBeVisible();
+  await expect(explorer.getByRole('button', { name: /Funções em Python/ })).toHaveCount(0);
+  await nav.getByRole('button', { name: 'Auditoria', exact: true }).click();
+  await nav.getByRole('button', { name: 'Conhecimento (KMS)', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Plano de estudos/ })).toHaveCount(0);
+  for (const width of [768, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(selected).toBeVisible();
+  }
+  expect(adminRequests).toEqual([]);
+});
+
+test('knowledge graph shows directed links and follows local edits', async ({ page }) => {
+  const adminRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/^\/(?:api\/)?admin(?:\/|$)/.test(new URL(request.url()).pathname)) adminRequests.push(request.url());
+  });
+  await page.goto('/prototype/admin');
+  await page.getByRole('navigation', { name: 'Navegação do protótipo' }).getByRole('button', { name: 'Conhecimento (KMS)', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Grafo de conhecimento' });
+  await expect(graph).toContainText('3 notas');
+  await expect(graph).toContainText('5 ligações');
+  await expect(graph).toContainText('0 links sem destino');
+  await graph.getByText('Ver lista de ligações e links sem destino').click();
+  await expect(graph).toContainText('Fundamentos de Python → Funções em Python');
+  await expect(graph).toContainText('Funções em Python → Fundamentos de Python');
+  const node = graph.getByRole('button', { name: 'Abrir nota Funções em Python' });
+  await node.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Título da nota')).toHaveValue('Funções em Python');
+  await expect(node).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Nova nota' }).click();
+  await page.getByLabel('Conteúdo demonstrativo').fill('[[Funções em Python]] [[funções em python]] [[Estruturas de repetição]] [[Nova nota]] [[Plano ausente]]');
+  await expect(graph).toContainText('4 notas');
+  await expect(graph).toContainText('8 ligações');
+  await expect(graph).toContainText('1 link sem destino');
+  await expect(graph).toContainText('Nova nota → [[Plano ausente]]');
+  await expect(graph).toContainText('Nova nota → Nova nota');
+  await graph.getByRole('button', { name: 'Abrir nota Funções em Python' }).click();
+  await page.getByLabel('Título da nota').fill('Funções revisadas');
+  await page.getByRole('button', { name: 'Atualizar título' }).click();
+  await expect(graph).toContainText('5 ligações');
+  await expect(graph).toContainText('4 links sem destino');
+  await graph.getByRole('button', { name: 'Ocultar grafo' }).click();
+  await expect(graph.getByRole('group', { name: 'Mapa interativo de notas' })).toHaveCount(0);
+  await graph.getByRole('button', { name: 'Mostrar grafo' }).click();
+  await expect(graph.getByRole('button', { name: 'Abrir nota Funções revisadas' })).toBeVisible();
+  expect(adminRequests).toEqual([]);
+});
+
+test('navigation works on mobile and distinguishes the real admin panel', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/prototype/admin');
+  await expect(page.getByRole('link', { name: /NEXUS.*CODE/ }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  const navigation = page.getByRole('navigation', { name: 'Navegação do protótipo' });
+  await navigation.getByRole('button', { name: 'Saúde do Sistema' }).click();
+  await expect(page.getByRole('heading', { name: 'Saúde do Sistema' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Abrir este módulo no painel real' })).toHaveAttribute('href', '/admin#system');
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await navigation.getByRole('button', { name: 'Cursos & Desafios' }).click();
+  await expect(page.getByRole('heading', { name: 'Fundamentos de Python' })).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await navigation.getByRole('button', { name: 'Gestão de Usuários' }).click();
+  await expect(page.getByRole('heading', { name: 'Gestão de Usuários' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Alterar plano: Marina Costa' }).click();
+  await expect(page.getByLabel('Plano demonstrativo')).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await navigation.getByRole('button', { name: 'Instrutores', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Instrutores', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Consultar cursos: Lia Santos' }).click();
+  await expect(page.getByText('Fundamentos de Python')).toBeVisible();
+  for (const name of ['Organizações', 'Cursos & Desafios', 'Atividades', 'Trilhas', 'Certificados', 'Moderação', 'Mensagens de contato', 'Cobrança e assinaturas', 'Funil de Conversão', 'Salas de IA', 'Saúde do Sistema', 'Auditoria', 'Conhecimento (KMS)']) {
+    await page.getByRole('button', { name: 'Abrir menu' }).click();
+    await navigation.getByRole('button', { name, exact: true }).click();
+    await expect(page.getByRole('region', { name: `Registros de ${name}` })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await navigation.getByRole('button', { name: 'Certificados', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Certificado demonstrativo: Fundamentos de programação' })).toBeVisible();
+});
+
+test('enhanced cards respect reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/prototype/admin');
+  await page.getByRole('navigation', { name: 'Navegação do protótipo' }).getByRole('button', { name: 'Moderação', exact: true }).click();
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Publicação sinalizada' }) });
+  const before = await card.evaluate((element) => getComputedStyle(element).transform);
+  await card.hover();
+  await expect.poll(() => card.evaluate((element) => getComputedStyle(element).transform)).toBe(before);
+});

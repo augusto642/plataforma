@@ -7,6 +7,7 @@ function makePrisma(overrides: Record<string, any> = {}) {
     submission: { findMany: jest.fn().mockResolvedValue([]) },
     activity: { findMany: jest.fn().mockResolvedValue([]) },
     enrollment: { findMany: jest.fn().mockResolvedValue([]) },
+    activityReviewState: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
     ...overrides,
   };
 }
@@ -102,6 +103,34 @@ describe('AdaptationService.getRemediation', () => {
     expect(view.fragileConcepts[0].conceptTag).toBe('loops');
     expect(view.fragileConcepts[0].reinforcement?.id).toBe('bib1');
     expect(view.fragileConcepts[0].reinforcement?.source).toBe('library');
+  });
+
+  describe('AdaptationService.getDueReviews', () => {
+    it('retorna somente revisões vencidas do usuário em ordem de vencimento e limita a lista', async () => {
+      const prisma = makePrisma();
+      const dueAt = new Date('2026-12-10T12:00:00Z');
+      prisma.activityReviewState.count.mockResolvedValue(23);
+      prisma.activityReviewState.findMany.mockResolvedValue([{
+        dueAt,
+        intervalDays: 3,
+        activity: {
+          id: 'activity-1', title: 'Revisar funções', conceptTags: ['funcoes'], courseId: 'course-1',
+          course: { title: 'Python', slug: 'python' },
+        },
+      }]);
+
+      await expect(new AdaptationService(prisma as any).getDueReviews('user-1', 200)).resolves.toEqual({
+        total: 23,
+        items: [{
+          activityId: 'activity-1', activityTitle: 'Revisar funções', conceptTags: ['funcoes'],
+          courseId: 'course-1', courseTitle: 'Python', courseSlug: 'python', dueAt, intervalDays: 3,
+        }],
+      });
+      expect(prisma.activityReviewState.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ userId: 'user-1', dueAt: { lte: expect.any(Date) } }),
+        take: 50,
+      }));
+    });
   });
 
   it('aluno sem submissões: nenhum conceito frágil', async () => {

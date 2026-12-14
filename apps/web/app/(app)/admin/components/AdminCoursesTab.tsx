@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { apiFetch, API_BASE } from '../../../lib/apiClient';
 import { AdminCourseRow } from '../types';
 import { formatDate, formatNumber, initialsOf } from '../utils';
+import { adminRequest } from './admin-api';
 
 // B40/A4 (Sprint 13) — Cursos REAIS do catálogo.
 // Antes: cursos inventados com rating, dificuldade, status
@@ -13,10 +14,7 @@ import { formatDate, formatNumber, initialsOf } from '../utils';
 // mostra só o que a API sustenta: título, slug, instrutor real,
 // contagens reais de atividades e matrículas e se o curso está na
 // biblioteca pública. O modelo de curso da API NÃO tem status nem
-// rating: o toggle e os campos foram removidos. A criação de desafios
-// pelo formulário simplificado também saiu — o contrato real de
-// autoria de atividades (POST /activities) exige slug, código inicial
-// e testes, e vive no fluxo do instrutor, não neste painel.
+// rating: o toggle e os campos foram removidos.
 
 interface AdminCoursesTabProps {
   courses: AdminCourseRow[];
@@ -78,6 +76,19 @@ export const AdminCoursesTab: React.FC<AdminCoursesTabProps> = ({ courses, cours
     setDescription(course.description || '');
     setFormError(null);
     setNotice(null);
+  };
+
+  const remove = async (course: AdminCourseRow) => {
+    if (!window.confirm(`Excluir o curso "${course.title}"? Atividades, matrículas e progresso vinculados podem ser removidos. Esta ação não pode ser desfeita.`)) return;
+    setBusy(true); setFormError(null); setNotice(null);
+    try {
+      await adminRequest(`/courses/${course.id}`, 'DELETE');
+      if (editing?.id === course.id) reset();
+      setNotice('Curso excluído.');
+      await onRefresh();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Não foi possível excluir o curso.');
+    } finally { setBusy(false); }
   };
 
   return (
@@ -174,9 +185,10 @@ export const AdminCoursesTab: React.FC<AdminCoursesTabProps> = ({ courses, cours
                   </td>
                   <td className="py-3 px-4 text-[#A1A1AA]">{formatDate(course.createdAt)}</td>
                   <td className="py-3 px-4">
-                    <button type="button" onClick={() => beginEdit(course)} className="rounded-lg border border-[#3F3F46] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-[#996DFF]">
+                    <button type="button" disabled={busy} onClick={() => beginEdit(course)} className="rounded-lg border border-[#3F3F46] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-[#996DFF]">
                       Editar
                     </button>
+                    <button type="button" disabled={busy} onClick={() => void remove(course)} className="ml-2 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-300 disabled:opacity-50">Excluir curso</button>
                   </td>
                 </tr>
               ))}
@@ -188,7 +200,7 @@ export const AdminCoursesTab: React.FC<AdminCoursesTabProps> = ({ courses, cours
       <div className="bg-[#181820] border border-[#27272A] rounded-xl p-4 text-xs text-zinc-300">
         <span className="font-bold text-white">Limites do contrato atual:</span> cursos podem ser
         criados e ter título/descrição ajustados. O modelo não tem status ou rating, e a autoria de
-        atividades usa o contrato completo de POST /activities no fluxo de instrutor.
+        atividades está na seção Atividades. Trilhas são gerenciadas na seção Trilhas.
       </div>
     </div>
   );

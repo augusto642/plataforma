@@ -1,0 +1,37 @@
+{
+  "id": "nexus-python-zero/v1/decisoes",
+  "courseSlug": "logica-python-do-zero",
+  "courseName": "Nexus Code — Python do zero (conteúdo autoral)",
+  "lessonTitle": "Condições, prioridades e limites",
+  "summary": "Comparações produzem booleanos. if escolhe um bloco, elif testa outra condição somente se as anteriores falharem e else trata o restante. A ordem das regras importa: uma condição prioritária deve vir primeiro. < exclui o limite, <= o inclui. O resto da divisão, %, ajuda a classificar múltiplos. Antes de programar uma classificação, escreva seus intervalos e examine um valor antes, no limite e depois de cada fronteira. Diferencie o booleano True do texto 'True'.",
+  "topics": [
+    "condicionais",
+    "operadores",
+    "funcoes"
+  ],
+  "prerequisites": [
+    "saida-e-variaveis",
+    "funcoes"
+  ],
+  "keyExamples": [
+    "def frio(temperatura):\n    return temperatura < 10",
+    "multiplo_de_tres = numero % 3 == 0"
+  ],
+  "difficulty": "beginner",
+  "reviewStatus": "approved",
+  "extractedAt": "2026-12-09T00:00:00.000Z",
+  "extractorVersion": "nexus-original@1",
+  "source": {
+    "type": "original",
+    "author": "Nexus Code — autoria assistida por IA",
+    "documentId": "nexus-python-zero:v1:decisoes",
+    "courseName": "Nexus Code — Python do zero",
+    "lessonTitle": "Condições, prioridades e limites"
+  },
+  "review": {
+    "method": "automated-technical-with-operator-authorization",
+    "humanPedagogicalReview": false,
+    "approvedBy": "bf91186c-1b9b-4208-8adc-14df123226b2",
+    "approvedAt": "2026-12-09T15:26:38.825Z"
+  }
+}

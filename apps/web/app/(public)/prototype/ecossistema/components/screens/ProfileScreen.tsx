@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
@@ -174,9 +175,11 @@ export function ProfileScreen({
             <div className="relative h-20 w-20 shrink-0 rounded-full border-2 border-[#8257E5]/50 bg-[#131A29] p-0.5">
               <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#131A29] font-mono text-lg font-semibold text-zinc-200">
                 {!avatarError ? (
-                  <img
+                  <Image
                     src="/images/student-avatar.jpg"
                     alt="Alexandre"
+                    width={80}
+                    height={80}
                     onError={() => setAvatarError(true)}
                     className="h-full w-full object-cover"
                   />

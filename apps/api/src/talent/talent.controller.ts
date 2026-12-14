@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -28,6 +29,7 @@ import {
 } from './dto/talent-phase4.dto';
 import { IntroductionService } from './introduction.service';
 import { JobPostingService } from './job-posting.service';
+import { JobLearningService } from './job-learning.service';
 import { MatchService } from './match.service';
 import { TalentProfileService } from './talent-profile.service';
 import { TalentService } from './talent.service';
@@ -52,6 +54,7 @@ export class TalentController {
     private readonly matches: MatchService,
     private readonly introductions: IntroductionService,
     private readonly research: ResearchService,
+    private readonly jobLearning: JobLearningService,
   ) {}
 
   @Post('companies')
@@ -91,6 +94,12 @@ export class TalentController {
   @Get('jobs/:id')
   getJob(@Param('id', ParseUUIDPipe) id: string) {
     return this.jobs.getById(id);
+  }
+
+  @Get('jobs/:id/learning')
+  @Header('Cache-Control', 'no-store')
+  getJobLearning(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    return this.jobLearning.forJob(user.sub, id);
   }
 
   /** Admin publica vaga agregada — a rota admin É a aprovação. */

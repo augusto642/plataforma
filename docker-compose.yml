@@ -147,7 +147,7 @@ services:
 
   piston-init:
     profiles: ['local-piston']
-    image: curlimages/curl:latest
+    image: node:22-alpine
     networks:
       - default
       - sandbox-net
@@ -155,14 +155,9 @@ services:
       piston:
         condition: service_healthy
     restart: "no"
-    command: >
-      sh -c '
-        echo "==> [piston-init] Instalando runtimes do Sandbox via API REST do Piston..."
-        curl -s -X POST http://piston:2000/api/v2/packages -H "Content-Type: application/json" -d "{\"language\":\"node\",\"version\":\"20.11.1\"}" || true
-        curl -s -X POST http://piston:2000/api/v2/packages -H "Content-Type: application/json" -d "{\"language\":\"python\",\"version\":\"3.12.0\"}" || true
-        curl -s -X POST http://piston:2000/api/v2/packages -H "Content-Type: application/json" -d "{\"language\":\"java\",\"version\":\"15.0.2\"}" || true
-        echo "==> [piston-init] Runtimes do Sandbox provisionados."
-      '
+    volumes:
+      - ./infra/piston/install-runtimes.mjs:/bootstrap/install-runtimes.mjs:ro
+    command: ['node', '/bootstrap/install-runtimes.mjs']
 
   db-migrate:
     build:
@@ -210,6 +205,7 @@ services:
       PISTON_ENABLED: ${PISTON_ENABLED:-false}
       PISTON_URL: ${PISTON_URL:-http://piston:2000}
       PISTON_AUTH_TOKEN: ${PISTON_AUTH_TOKEN:-}
+      PISTON_TIMEOUT_MS: ${PISTON_TIMEOUT_MS:-5000}
       PISTON_MAX_CONCURRENT: ${PISTON_MAX_CONCURRENT:-4}
       BILLING_MODE: ${BILLING_MODE:-test}
       BILLING_PROVIDER: ${BILLING_PROVIDER:-simulated}
@@ -217,6 +213,9 @@ services:
       BILLING_WEBHOOK_SECRET: ${BILLING_WEBHOOK_SECRET:?defina BILLING_WEBHOOK_SECRET no .env (openssl rand -hex 32)}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       REFERENCE_CONNECTOR_KEY_SHA256: ${REFERENCE_CONNECTOR_KEY_SHA256:-}
+      KNOWLEDGE_INTEGRATIONS_MASTER_KEY: ${KNOWLEDGE_INTEGRATIONS_MASTER_KEY:-}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
       ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}

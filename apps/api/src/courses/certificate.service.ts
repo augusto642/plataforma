@@ -4,9 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CertificateKind } from '@prisma/client';
+import { CertificateKind, Prisma } from '@prisma/client';
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { AdminListQueryDto } from '../common/dto/admin-list-query.dto';
 
 /**
  * Fase 1 premium (desenho §2.5) — certificado verificável.
@@ -182,6 +183,29 @@ export class CertificateService {
       orderBy: { issuedAt: 'desc' },
     });
     return certificates.map((c) => this.toView(c));
+  }
+
+  async listAdmin({ page, limit, search }: AdminListQueryDto) {
+    const term = search?.trim();
+    const where: Prisma.CertificateWhereInput = term ? {
+      OR: [
+        { title: { contains: term, mode: 'insensitive' } },
+        { code: { contains: term, mode: 'insensitive' } },
+        { user: { name: { contains: term, mode: 'insensitive' } } },
+      ],
+    } : {};
+    const [data, total] = await Promise.all([
+      this.prisma.certificate.findMany({
+        where, skip: (page - 1) * limit, take: limit,
+        orderBy: [{ issuedAt: 'desc' }, { id: 'asc' }],
+        select: {
+          id: true, code: true, kind: true, title: true, issuedAt: true, revokedAt: true,
+          user: { select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.certificate.count({ where }),
+    ]);
+    return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
   }
 
   async status(rawCode: string) {

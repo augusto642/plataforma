@@ -17,14 +17,12 @@ test.describe('NEXUS CODE — WCAG 2.1 AA & Critical Flow E2E Audits', () => {
   });
 
   test('Course catalog should have navigable cards and accessible filters', async ({ page }) => {
-    // /courses é auth-gated desde a B41 (deslogado, zero cursos). A sessão
-    // vem do setup de autenticação (storageState) — logar aqui de novo
-    // somaria logins via UI e bateria no throttler da API.
     await page.goto('/courses');
-    await expect(page.locator('h1, h2').first()).toBeVisible();
+    await page.getByRole('checkbox', { name: /Confirmo que tenho 18 anos/ }).check();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('heading', { name: 'Catálogo de cursos' })).toBeVisible();
 
-    // Verify course cards and buttons are present
-    const courseCards = page.locator('button:has-text("Ver Ementa")');
+    const courseCards = page.getByRole('link', { name: 'Acessar curso' });
     await expect(courseCards.first()).toBeVisible({ timeout: 10000 });
     const count = await courseCards.count();
     expect(count).toBeGreaterThan(0);

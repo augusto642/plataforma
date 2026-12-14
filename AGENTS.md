@@ -28,7 +28,7 @@ Guia rápido para agentes de IA, subagentes e ferramentas compatíveis com `AGEN
 ## Invariantes Arquiteturais e de Segurança
 
 1. **Execução de Código Isolada:** Código de aluno **nunca** executa no processo da API (`eval`, `new Function`, `execSync`). Toda execução vai para o Piston (`Isolate` com namespaces, chroot, usuário sem privilégios, cgroups e rede desabilitada). Em falha do sandbox, falhar fechado (`sandbox_unavailable`) sem fallback local e sem conceder XP.
-2. **Autenticação Cookie-Only:** A API aceita JWT via cookies `HttpOnly`, `SameSite=Strict`, `Secure` (sem header `Authorization: Bearer` — ver `apps/api/src/main.ts` e `JwtStrategy`).
+2. **Autenticação Cookie-Only:** A API aceita JWT via cookies `HttpOnly`, `SameSite=Lax` por padrão ou `SameSite=None` quando configurado; `Secure` é obrigatório em produção ou com `None`. Não aceita header `Authorization: Bearer`; a proteção de origem/CSRF deve permanecer ativa (ver `apps/api/src/auth/cookies.util.ts`, `apps/api/src/main.ts` e `JwtStrategy`).
 3. **Webhooks Gitea Fail-Closed:** `POST /webhooks/gitea` exige `GITEA_WEBHOOK_SECRET`, assinatura HMAC SHA-256 sobre `req.rawBody` (`crypto.timingSafeEqual`), anti-replay via `x-gitea-delivery` (`WebhookDelivery`), limite de 1 MB e idempotência por commit (`@@unique` + tratamento `P2002`).
 4. **Segredos Fail-Fast:** Nunca manter segredos default ou placeholders no código/Compose; o boot falha fora de `NODE_ENV=test` se variáveis obrigatórias estiverem ausentes.
 5. **Tutora de IA Socrática & Proveniência Honesta:** `PromptGuard` isola dados do aluno como conteúdo não confiável; respostas mantêm proveniência explícita (`llm` vs `heuristic`) e não revelam casos de teste ocultos nem a solução pronta.

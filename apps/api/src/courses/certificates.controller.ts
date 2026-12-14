@@ -1,10 +1,11 @@
-import { Controller, Get, Header, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Controller, Get, Header, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { CertificateService } from './certificate.service';
+import { AdminListQueryDto } from '../common/dto/admin-list-query.dto';
 
 /**
  * Fase 1 premium (desenho §2.5) — rotas do certificado verificável.
@@ -33,6 +34,13 @@ export class CertificatesController {
   @Get('me')
   listMine(@CurrentUser() user: JwtPayload) {
     return this.certificates.listMine(user.sub);
+  }
+
+  @Get('admin')
+  @Roles(Role.admin)
+  @Header('Cache-Control', 'no-store')
+  listAdmin(@Query() query: AdminListQueryDto) {
+    return this.certificates.listAdmin(query);
   }
 
   @Post('courses/:courseId/issue')

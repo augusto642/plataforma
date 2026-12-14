@@ -643,6 +643,8 @@ export class BillingService {
     status?: string;
     plan?: Plan;
     userId?: string;
+    page?: number;
+    limit?: number;
   }) {
     return this.prisma.subscription.findMany({
       where: {
@@ -651,7 +653,8 @@ export class BillingService {
         ...(filter.userId ? { userId: filter.userId } : {}),
       },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      skip: ((filter.page ?? 1) - 1) * (filter.limit ?? 100),
+      take: filter.limit ?? 100,
       select: {
         id: true,
         userId: true,

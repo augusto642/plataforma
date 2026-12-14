@@ -1,0 +1,40 @@
+{
+  "id": "nexus-python-zero/v1/estruturas",
+  "courseSlug": "logica-python-do-zero",
+  "courseName": "Nexus Code — Python do zero (conteúdo autoral)",
+  "lessonTitle": "Dicionários, conversões seguras e composição",
+  "summary": "Um dicionário associa chaves a valores. get permite consultar uma chave com um valor padrão; ao contar ocorrências, atualize a contagem correspondente a cada elemento. Uma conversão pode lançar ValueError: trate apenas a exceção esperada, sem esconder erros não relacionados. Em um projeto pequeno, decomponha o enunciado em cálculos, filtragens e formato de saída. Verifique entrada vazia, fronteiras e preservação dos dados recebidos antes de combinar todas as partes.",
+  "topics": [
+    "dicionarios-e-estruturas",
+    "erros-e-depuracao",
+    "loops",
+    "listas",
+    "funcoes"
+  ],
+  "prerequisites": [
+    "funcoes",
+    "loops",
+    "listas"
+  ],
+  "keyExamples": [
+    "estoque = {'azul': 2}; quantidade = estoque.get('verde', 0)",
+    "try:\n    valor = int(texto)\nexcept ValueError:\n    valor = None"
+  ],
+  "difficulty": "beginner",
+  "reviewStatus": "approved",
+  "extractedAt": "2026-12-09T00:00:00.000Z",
+  "extractorVersion": "nexus-original@1",
+  "source": {
+    "type": "original",
+    "author": "Nexus Code — autoria assistida por IA",
+    "documentId": "nexus-python-zero:v1:estruturas",
+    "courseName": "Nexus Code — Python do zero",
+    "lessonTitle": "Dicionários, conversões seguras e composição"
+  },
+  "review": {
+    "method": "automated-technical-with-operator-authorization",
+    "humanPedagogicalReview": false,
+    "approvedBy": "bf91186c-1b9b-4208-8adc-14df123226b2",
+    "approvedAt": "2026-12-09T15:26:38.918Z"
+  }
+}

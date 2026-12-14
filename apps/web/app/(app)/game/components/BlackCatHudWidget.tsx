@@ -70,10 +70,10 @@ export const BlackCatHudWidget: React.FC = () => {
       setSpeechText(`Cuidado, ${player.name}! Uma anomalia de código está na arena! Prepare o ataque do ${selectedStarter.name}!`);
       setIsSpeechOpen(true);
       void audio.playCatMeow('alert');
-    } else if (animState === 'alert') {
-      setAnimState('idle');
+    } else {
+      setAnimState((state) => state === 'alert' ? 'idle' : state);
     }
-  }, [gameMode, player.name, selectedStarter.name]);
+  }, [gameMode, player.name, selectedStarter.name, audio]);
 
   // Timer de Inatividade (entra em 'sleeping' após 45 segundos sem interação)
   const resetInactivity = useCallback(() => {
@@ -127,7 +127,7 @@ export const BlackCatHudWidget: React.FC = () => {
     }, 28);
 
     return () => clearInterval(interval);
-  }, [speechText, isSpeechOpen]);
+  }, [speechText, isSpeechOpen, audio]);
 
   // Ciclo de Animação do Gato Preto via Canvas 2D
   useEffect(() => {

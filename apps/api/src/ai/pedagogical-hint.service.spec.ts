@@ -5,6 +5,7 @@ import { TutorKnowledgeService } from './tutor-knowledge.service';
 import { PromptSafetyService } from './prompt-safety.service';
 import { HeuristicTutorService } from './heuristic-tutor.service';
 import { LlmQuotaExceededError, LlmQuotaUnavailableError } from './llm-client';
+import { KnowledgeUnavailableError } from '../knowledge/knowledge.service';
 
 /** M12 — specs do PedagogicalHintService (extraído do AiService). */
 describe('PedagogicalHintService', () => {
@@ -130,5 +131,33 @@ describe('PedagogicalHintService', () => {
     expect(feedback.source).toBe('heuristic');
     expect(feedback.fallbackReason).toBe('quota-unavailable');
     expect(feedback.hints.length).toBeGreaterThan(0);
+  });
+
+  it.each(['lesson', 'entry'])('falha %s gera dica identificada e preserva o aviso no feedback cacheado', async (failure) => {
+    llmMock.isAvailable = true;
+    prismaMock.submission.findFirst.mockResolvedValue(submissionFixture({
+      activity: { title: 'Soma', description: 'Retorne a + b', conceptTags: ['loops'] },
+    }));
+    const knowledge = new TutorKnowledgeService(prismaMock as any);
+    jest.spyOn(knowledge, 'findKnowledgeForTopics').mockImplementation(async () => {
+      if (failure === 'lesson') throw new KnowledgeUnavailableError(new Error('db down'));
+      return [];
+    });
+    jest.spyOn(knowledge, 'findKmsEntriesForTopics').mockRejectedValue(new KnowledgeUnavailableError(new Error('db down')));
+    const service = new PedagogicalHintService(
+      prismaMock as any, llmMock as any, new SocraticTierService(prismaMock as any),
+      knowledge, new PromptSafetyService(), new HeuristicTutorService(),
+    );
+    const feedback = await service.generatePedagogicalHint('sub-1', 'user-1');
+    expect(feedback).toMatchObject({ source: 'heuristic', fallbackReason: 'knowledge-unavailable' });
+    expect(feedback.summary).toContain('base de conhecimento estava indisponível');
+    expect(feedback.summary).toContain('heurística');
+    expect(llmMock.complete).not.toHaveBeenCalled();
+    const saved = prismaMock.submission.update.mock.calls[0][0].data;
+    prismaMock.submission.findFirst.mockResolvedValue(submissionFixture({ aiFeedback: saved.aiFeedback, aiHints: saved.aiHints }));
+    const cached = await service.generatePedagogicalHint('sub-1', 'user-1');
+    expect(cached.summary).toContain('base de conhecimento estava indisponível');
+    expect(cached.summary).toContain('heurística');
+    expect(prismaMock.submission.update).toHaveBeenCalledTimes(1);
   });
 });

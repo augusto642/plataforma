@@ -43,18 +43,19 @@
  * arquivo; em modo DB, o documento decidido fica visível no processo até
  * o sync (mesma limitação documentada do pending-sync do KMS).
  */
-import { Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ProviderUnavailable, type MarketResearchProvider, type RepoResearchProvider, type VideoResearchProvider } from './providers';
+import { ProviderUnavailable, type MarketResearchProvider, type RepoInspection, type RepoResearchProvider, type VideoInspection, type VideoResearchProvider } from './providers';
 import { GitHubRestProvider } from './github.provider';
 import { JobsMarketProvider } from './jobs-market.provider';
 import { WebSearchJobsProvider } from './web-search.provider';
 import { YouTubeDataProvider } from './youtube.provider';
+import { IntegrationSecretsService } from '../integration-secrets.service';
 
 export type ResearchStatus = 'draft' | 'approved' | 'rejected' | 'requested';
 
@@ -94,6 +95,7 @@ export interface ResearchDoc {
     author: string | null;
     license: string | null;
   };
+  sourceAnalysis?: { type: 'repository'; data: RepoInspection } | { type: 'video'; data: VideoInspection };
 }
 
 export interface ResearchServiceOptions {
@@ -122,9 +124,10 @@ export class ResearchService {
     // o boot falha como no C1/KmsService — com ele, injeta undefined.
     @Optional() opts?: ResearchServiceOptions,
     @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly integrationSecrets?: IntegrationSecretsService,
   ) {
-    this.video = video ?? new YouTubeDataProvider();
-    this.repos = repos ?? new GitHubRestProvider();
+    this.video = video ?? new YouTubeDataProvider(integrationSecrets ? () => integrationSecrets.get('YOUTUBE_API_KEY') : undefined);
+    this.repos = repos ?? new GitHubRestProvider(integrationSecrets ? () => integrationSecrets.get('GITHUB_TOKEN') : undefined);
     this.jobs = jobs ?? new WebSearchJobsProvider();
     this.researchDir = ResearchService.resolveResearchDir(opts);
     if (this.researchDir) this.hydrate();
@@ -267,7 +270,7 @@ export class ResearchService {
     let skills: ResearchDoc['market']['skills'] = [];
     try { videos = await this.video.searchVideos(goal, { maxResults: 10 }); available.push('youtube'); }
     catch (err) { unavailable.push('youtube'); this.logger.warn(`research: youtube indisponível: ${(err as Error).message}`); }
-    try { repos = await this.repos.searchRepos(goal, { language: 'python', minStars: 100 }); available.push('github'); }
+    try { repos = await this.repos.searchRepos(goal, { minStars: 100 }); available.push('github'); }
     catch (err) { unavailable.push('github'); this.logger.warn(`research: github indisponível: ${(err as Error).message}`); }
     try { skills = await this.jobs.searchJobs({ goal, region: 'BR', seniority: 'junior' }); available.push('jobs'); }
     catch (err) { unavailable.push('jobs'); this.logger.warn(`research: jobs indisponível: ${(err as Error).message}`); }
@@ -338,6 +341,7 @@ export class ResearchService {
     if (!this.researchDir) {
       throw new Error('Diretório de pesquisa indisponível: configure KNOWLEDGE_CONTENT_DIR para criar o rascunho.');
     }
+
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reference.candidateId)) {
       throw new Error('Identificador de candidato inválido.');
     }
@@ -369,6 +373,43 @@ export class ResearchService {
     }
     this.docs.set(id, stored);
     return stored;
+  }
+
+  async inspectReference(reference: NonNullable<ResearchDoc['reference']>, opts?: { contentProcessingAuthorized: boolean }): Promise<ResearchDoc> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reference.candidateId)) {
+      throw new Error('Identificador de candidato inválido.');
+    }
+
+    let sourceAnalysis: NonNullable<ResearchDoc['sourceAnalysis']>;
+    try {
+      if (reference.kind === 'repository' && this.repos.inspectRepository) {
+        sourceAnalysis = { type: 'repository', data: await this.repos.inspectRepository(reference.url, { inspectManifest: opts?.contentProcessingAuthorized === true }) };
+      } else if (reference.kind === 'video' && this.video.inspectVideo) {
+        sourceAnalysis = { type: 'video', data: await this.video.inspectVideo(reference.url) };
+      } else {
+        throw new ServiceUnavailableException('Análise de metadados indisponível para esta referência.');
+      }
+    } catch (error) {
+      if (error instanceof ProviderUnavailable) throw new ServiceUnavailableException(error.message);
+      throw error;
+    }
+    const now = new Date().toISOString();
+    return this.store({
+      id: `reference-analysis-${randomUUID()}`, goal: reference.title, status: 'draft',
+      createdAt: now, approvedAt: null, approvedBy: null,
+      sourcesAvailable: [sourceAnalysis.type === 'repository' ? 'github' : 'youtube'],
+      sourcesUnavailable: [], market: { sampleSize: 0, skills: [], note: 'Metadados de fonte, não dados de vagas.' },
+      videos: [], channels: [], repos: [], collectedAt: now, reference, sourceAnalysis,
+    });
+  }
+
+  async searchRepositories(query: string) {
+    try {
+      return await this.repos.searchRepos(query.trim());
+    } catch (error) {
+      if (error instanceof ProviderUnavailable) throw new ServiceUnavailableException(error.message);
+      throw error;
+    }
   }
 
   list(): ResearchDoc[] { return [...this.docs.values()]; }

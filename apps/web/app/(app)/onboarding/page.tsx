@@ -20,7 +20,7 @@
  *   continua da etapa salva, não do mascote
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 // B11 — esta porta também captura a atribuição na chegada (a lib é única)
 import { captureUtmFromUrl } from '../../lib/attribution';
 // Sprint 5 — pageview do funil (B08 completo)
@@ -175,10 +175,10 @@ export default function OnboardingPage(): JSX.Element {
   // Sprint 7 — corredor curto: do mascote o visitante vai DIRETO para
   // a Missão 1 (com o starter padrão da store); a personalização
   // (nível, starter, avatar) vira pós-vitória e a conta fecha o prólogo.
-  const handleMascotDone = () => {
+  const handleMascotDone = useCallback(() => {
     setCurrentStep('mission');
     void audio.playTone({ frequency: 660, duration: 0.1, type: 'square' });
-  };
+  }, [audio]);
 
   const handleMissionComplete = () => {
     setCurrentStep('tier');

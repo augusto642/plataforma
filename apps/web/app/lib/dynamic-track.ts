@@ -49,6 +49,7 @@ export interface DynamicTrackView {
   profilePreferences?: {
     careerGoals: string[];
     primaryTechnology: string | null;
+    experienceLevel?: 'beginner' | 'junior' | 'mid' | 'senior' | null;
   };
 }
 

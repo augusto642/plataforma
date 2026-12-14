@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AdminHealth, AdminMetrics, AdminTab } from '../types';
 import { formatNumber, formatUptime } from '../utils';
 import { apiFetch, API_BASE } from '../../../lib/apiClient';
+import { MaterialIcon } from '../../../components/MaterialIcon';
 
 const CONTROLLED_AI_QUEUES = new Set([
   'ai-reviews',
@@ -117,12 +118,13 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   if (!metrics) {
     return (
       <div className="p-6 rounded-2xl bg-[#121217] border border-[#27272A]">
-        <h2 className="text-base font-bold text-white font-heading mb-1">Visão Geral</h2>
-        <p className="text-xs text-[#A1A1AA]">
+        <h2 className="text-base font-bold text-white font-heading mb-1">Indicadores da plataforma</h2>
+        <p role={metricsError ? 'alert' : 'status'} className="text-sm text-[#A1A1AA]">
           {metricsError
             ? `Não foi possível carregar as métricas reais da plataforma: ${metricsError}`
             : 'Carregando as métricas reais da plataforma…'}
         </p>
+        {metricsError && <button type="button" onClick={() => void onRefreshMetrics()} className="mt-4 rounded-lg border border-[#3F3F46] px-3 py-2 text-sm text-white hover:border-[#8257E5]">Tentar novamente</button>}
       </div>
     );
   }
@@ -134,54 +136,91 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
     value: string;
     subtext: string;
     accent: string;
+    icon: string;
   }> = [
     {
       title: 'Usuários cadastrados',
       value: formatNumber(platform.users.total),
       subtext: `${formatNumber(platform.users.students)} alunos · ${formatNumber(platform.users.instructors)} instrutores · ${formatNumber(platform.users.admins)} admins`,
       accent: 'text-[#996DFF]',
+      icon: 'group',
     },
     {
       title: 'Usuários ativos (24h)',
       value: formatNumber(platform.users.activeLast24h),
       subtext: 'Contas com atividade registrada nas últimas 24 horas',
       accent: 'text-[#04D361]',
+      icon: 'trending_up',
     },
     {
       title: 'Cursos',
       value: formatNumber(platform.courses.total),
       subtext: `${formatNumber(platform.courses.publicLibrary)} na biblioteca pública · ${formatNumber(platform.courses.totalEnrollments)} matrículas no total`,
       accent: 'text-[#FFA116]',
+      icon: 'menu_book',
     },
     {
       title: 'Atividades',
       value: formatNumber(platform.activities.total),
       subtext: 'Atividades cadastradas em todos os cursos',
       accent: 'text-[#00E5FF]',
+      icon: 'code',
+    },
+    {
+      title: 'Matrículas',
+      value: formatNumber(platform.courses.totalEnrollments),
+      subtext: 'Matrículas registradas nos cursos',
+      accent: 'text-[#C4B5FD]',
+      icon: 'school',
     },
     {
       title: 'Submissões de código',
       value: formatNumber(platform.submissions.total),
       subtext: `${formatNumber(platform.submissions.passed)} aprovadas · ${formatNumber(platform.submissions.failed)} reprovadas · ${formatNumber(platform.submissions.pendingOrRunning)} em execução/fila`,
       accent: 'text-[#996DFF]',
+      icon: 'terminal',
     },
     {
       title: 'Taxa de aprovação',
-      value: `${platform.submissions.passRate.toLocaleString('pt-BR')}%`,
-      subtext: 'Aprovadas ÷ total de submissões registradas',
+      value: platform.submissions.total > 0 ? `${platform.submissions.passRate.toLocaleString('pt-BR')}%` : 'N/D',
+      subtext: platform.submissions.total > 0 ? 'Aprovadas ÷ total de submissões registradas' : 'Ainda não há submissões registradas',
       accent: 'text-[#04D361]',
+      icon: 'check_circle',
+    },
+    {
+      title: 'Submissões em andamento',
+      value: formatNumber(platform.submissions.pendingOrRunning),
+      subtext: 'Pendentes, na fila ou em execução',
+      accent: 'text-[#FFA116]',
+      icon: 'hourglass_top',
+    },
+    {
+      title: 'Submissões reprovadas',
+      value: formatNumber(platform.submissions.failed),
+      subtext: 'Total registrado na plataforma',
+      accent: 'text-[#FCA5A5]',
+      icon: 'error',
     },
     {
       title: 'Latência média HTTP da API',
       value: `${Math.round(system.avgLatencyMs)} ms`,
       subtext: `${formatNumber(system.httpRequestsTotal)} requisições · ${formatNumber(system.httpErrorsTotal)} erros desde o início do processo`,
       accent: 'text-[#00E5FF]',
+      icon: 'query_stats',
     },
     {
       title: 'Cache (Redis)',
       value: cache.status === 'connected' ? 'Conectado' : cache.status,
       subtext: `Ping de ${cache.pingLatencyMs} ms na medição das métricas`,
       accent: 'text-[#FFA116]',
+      icon: 'database',
+    },
+    {
+      title: 'Chamadas de IA hoje',
+      value: formatNumber(metrics.ai.calls),
+      subtext: `${formatNumber(metrics.ai.failedCalls)} falhas · ${formatNumber(metrics.ai.blockedCalls)} bloqueios (UTC)`,
+      accent: 'text-[#C4B5FD]',
+      icon: 'smart_toy',
     },
   ];
   const estimatedAiCost =
@@ -216,9 +255,8 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 rounded-2xl bg-gradient-to-r from-[#181820] via-[#121217] to-[#181820] border border-[#27272A] relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-48 bg-[#8257E5]/5 blur-3xl pointer-events-none" />
-        <div className="space-y-1 z-10">
+      <div className="flex flex-col gap-4 rounded-2xl border border-[#27272A] bg-[#121217] p-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-2">
           <div className="flex items-center gap-2">
             <span
               className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
@@ -237,46 +275,46 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
               atualizado em {new Date(metrics.timestamp).toLocaleTimeString('pt-BR')}
             </span>
           </div>
-          <h1 className="text-2xl lg:text-3xl font-bold text-white font-heading tracking-tight">
-            Painel de Operações
-          </h1>
-          <p className="text-sm text-[#A1A1AA]">
-            Números reais da plataforma, lidos de GET /admin/metrics e GET /admin/health.
-          </p>
+          <h2 className="text-xl font-semibold text-white tracking-tight">Indicadores da plataforma</h2>
+          <p className="text-sm text-[#A1A1AA]">Um resumo da aprendizagem e da operação.</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 z-10">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => void onRefreshMetrics()} className="flex items-center gap-2 rounded-xl border border-[#3F3F46] px-3.5 py-2 text-xs font-semibold text-white hover:border-[#8257E5]">
+            <MaterialIcon name="refresh" className="text-[18px]" /> Atualizar indicadores
+          </button>
           <button
             onClick={() => onNavigateTab('users')}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#8257E5] hover:bg-[#996DFF] text-white text-xs font-semibold shadow-[0_0_15px_rgba(130,87,229,0.35)] transition-all"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#8257E5] hover:bg-[#996DFF] text-white text-xs font-semibold transition-colors"
           >
-            <span>👥</span>
+            <MaterialIcon name="group" className="text-[18px]" />
             <span>Gerenciar Usuários</span>
           </button>
           <button
             onClick={() => onNavigateTab('system')}
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#181820] hover:bg-[#202028] border border-[#27272A] text-white text-xs font-semibold transition-all"
           >
-            <span>🩺</span>
+            <MaterialIcon name="monitor_heart" className="text-[18px]" />
             <span>Saúde do Sistema</span>
           </button>
         </div>
       </div>
 
       {/* Real metric cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div aria-label="Indicadores principais" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {cards.map((card) => (
           <div
             key={card.title}
-            className="p-5 rounded-2xl bg-[#121217] border border-[#27272A] transition-all duration-300"
+            className="p-5 rounded-2xl bg-[#121217] border border-[#27272A]"
           >
-            <span className="text-xs font-semibold text-[#A1A1AA] uppercase tracking-wider font-mono">
-              {card.title}
-            </span>
-            <div className={`text-2xl lg:text-3xl font-bold font-heading tracking-tight mt-2 ${card.accent}`}>
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-sm font-medium text-[#D4D4D8]">{card.title}</span>
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1D1D26] ${card.accent}`}><MaterialIcon name={card.icon} className="text-[20px]" /></span>
+            </div>
+            <div className="text-2xl lg:text-3xl font-bold font-heading tracking-tight mt-2 text-white">
               {card.value}
             </div>
-            <p className="text-xs text-[#71717A] mt-1.5 leading-relaxed">{card.subtext}</p>
+            <p className="text-xs text-[#A1A1AA] mt-2 leading-relaxed">{card.subtext}</p>
           </div>
         ))}
       </div>

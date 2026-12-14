@@ -4,6 +4,7 @@ import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { ResearchService } from '../knowledge/research/research.service';
 import { IntroductionService } from './introduction.service';
 import { JobPostingService } from './job-posting.service';
+import { JobLearningService } from './job-learning.service';
 import { MatchService } from './match.service';
 import { TalentProfileService } from './talent-profile.service';
 import { TalentController } from './talent.controller';
@@ -49,6 +50,7 @@ describe('TalentController', () => {
     decide: jest.fn(),
   };
   const mockResearch = { get: jest.fn() };
+  const mockJobLearning = { forJob: jest.fn() };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -57,6 +59,7 @@ describe('TalentController', () => {
       providers: [
         { provide: TalentService, useValue: mockTalent },
         { provide: JobPostingService, useValue: mockJobs },
+        { provide: JobLearningService, useValue: mockJobLearning },
         { provide: TalentProfileService, useValue: mockProfiles },
         { provide: MatchService, useValue: mockMatches },
         { provide: IntroductionService, useValue: mockIntroductions },
@@ -67,7 +70,6 @@ describe('TalentController', () => {
     controller = module.get<TalentController>(TalentController);
   });
 
-  const user = { sub: 'user-1', role: 'admin' } as JwtPayload;
   const student = { sub: 'user-2', role: 'student' } as JwtPayload;
   const companyReq = { company: { id: 'comp-1', name: 'Acme' } } as never;
 
@@ -120,6 +122,12 @@ describe('TalentController', () => {
     expect(mockJobs.getById).toHaveBeenCalledWith(
       '00000000-0000-0000-0000-000000000003',
     );
+  });
+
+  it('associa a aprendizagem ao aluno autenticado e à vaga solicitada', async () => {
+    mockJobLearning.forJob.mockResolvedValue({ requirements: [] });
+    await expect(controller.getJobLearning('job-1', student)).resolves.toEqual({ requirements: [] });
+    expect(mockJobLearning.forJob).toHaveBeenCalledWith('user-2', 'job-1');
   });
 
   it('createAggregatedJob repassa o DTO', async () => {

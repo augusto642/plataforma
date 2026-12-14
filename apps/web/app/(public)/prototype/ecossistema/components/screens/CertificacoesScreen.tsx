@@ -1,5 +1,4 @@
 'use client';
-
 import Image from 'next/image';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -35,7 +34,7 @@ function RealQrCode({ url, size = 76 }: { url: string; size?: number }) {
     return <span style={{ width: size, height: size, display: 'inline-block', background: '#f1f5f9' }} aria-hidden="true" />;
   }
 
-  return <img src={dataUrl} alt={`QR Code de verificação ${url}`} width={size} height={size} style={{ display: 'block' }} />;
+  return <Image src={dataUrl} alt={`QR Code de verificação ${url}`} width={size} height={size} unoptimized style={{ display: 'block' }} />;
 }
 
 const TRACK_MODULES = [

@@ -111,4 +111,12 @@ describe('downloadFile (web ReadableStream do fetch Node 24)', () => {
       await assert.rejects(testClient().downloadFile('file-1', dest, null), /rede caiu/);
     } finally { restore(); rmSync(dir, { recursive: true, force: true }); }
   });
+
+  it('interrompe download que excede o limite, mesmo sem tamanho declarado', async () => {
+    const restore = stubFetch(new Response('0123456789').body);
+    const { dir, dest } = tmpDest();
+    try {
+      await assert.rejects(testClient().downloadFile('file-1', dest, null, { maxBytes: 5 }), /limite/);
+    } finally { restore(); rmSync(dir, { recursive: true, force: true }); }
+  });
 });

@@ -25,17 +25,20 @@ test.describe('Smoke tests', () => {
     await expect(page.locator('#sandbox-editor-form strong').first()).toHaveText('Minutos em segundos');
   });
 
-  // Lote 1 / C3: sem conta demo e sem sessão falsa — credenciais
-  // inválidas (ou backend fora do ar) devem mostrar erro e NÃO
-  // autenticar nem redirecionar ao dashboard.
   test('login page rejects invalid credentials without a fake session', async ({ page }) => {
+    await page.context().clearCookies();
     await page.goto('/login');
     await page.fill('input[type="email"]', 'inexistente@teste.local');
     await page.fill('input[type="password"]', 'senha-invalida-teste-123');
-    await page.click('button:has-text("Entrar")');
+    const [response] = await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/auth/login') && response.request().method() === 'POST'),
+      page.click('button:has-text("Entrar")'),
+    ]);
 
+    expect(response.status()).toBe(401);
+    await expect(page.getByRole('alert').filter({ hasText: 'E-mail ou senha incorretos' })).toBeVisible();
     await expect(page).toHaveURL(/.*login/);
-    await expect(page.locator('body')).toBeVisible();
+    expect((await page.context().cookies()).some((cookie) => ['access_token', 'refresh_token'].includes(cookie.name))).toBe(false);
   });
 
   test('register page validates empty/short inputs inline and exposes OAuth + 3 LGPD consents', async ({ page }) => {
@@ -51,16 +54,32 @@ test.describe('Smoke tests', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Informe seu e-mail' })).toBeVisible();
   });
 
-  test('authenticated student can view courses and open course modal', async ({ page }) => {
-    // /courses é auth-gated desde a B41. A sessão vem do setup de
-    // autenticação (storageState); o login via UI é exercido pelo
-    // próprio teste de login do smoke.
+  test('authenticated student can open a course from the catalog', async ({ page }) => {
     await page.goto('/courses');
-    const firstCourseBtn = page.locator('button:has-text("Ver Ementa")').first();
-    await expect(firstCourseBtn).toBeVisible({ timeout: 10000 });
-    await firstCourseBtn.click();
+    await page.getByRole('checkbox', { name: /Confirmo que tenho 18 anos/ }).check();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    const firstCourse = page.getByRole('link', { name: /Acessar curso/ }).first();
+    await expect(firstCourse).toBeVisible({ timeout: 10000 });
+    await firstCourse.click();
+    await expect(page).toHaveURL(/\/courses\/[^/]+$/);
+    await expect(page.getByRole('heading', { name: 'Atividades do curso' })).toBeVisible();
+  });
 
-    await expect(page.locator('text=Ementa Completa').or(page.locator('text=Iniciar Trilha')).first()).toBeVisible();
+  test('student sees real course progress and the course catalog in the journey', async ({ page }) => {
+    const progressResponse = page.waitForResponse((response) =>
+      response.url().endsWith('/users/me/progress') && response.status() === 200,
+    );
+    await page.goto('/trilha');
+    const progress = await (await progressResponse).json();
+    expect(progress.coursesProgress.length).toBeGreaterThan(0);
+    await expect(page.getByText('não representa o progresso de uma trilha específica', { exact: false })).toBeVisible();
+    await expect(page.getByRole('heading', { name: progress.coursesProgress[0].courseTitle, exact: true })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Explorar trilhas', exact: true }).first().click();
+    await page.getByRole('checkbox', { name: /Confirmo que tenho 18 anos/ }).check();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('heading', { name: 'Catálogo de trilhas' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Acessar curso' }).first()).toBeVisible();
   });
 
   // O /ide abre com a sessão do setup (storageState). O ramo demo

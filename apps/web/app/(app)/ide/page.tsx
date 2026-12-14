@@ -2,12 +2,16 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { IdeHeader } from './components/IdeHeader';
 import { IdeEditorPane } from './components/IdeEditorPane';
 import { Playground } from './components/Playground';
 import { DraftSyncNotice } from './components/DraftSyncNotice';
 import { InstructionsPanel } from './components/InstructionsPanel';
 import { CuratedReferences } from './components/CuratedReferences';
+import { GuidedProjectReference } from './components/GuidedProjectReference';
+import { KnowledgeContext } from './components/KnowledgeContext';
 import { TerminalConsole } from './components/TerminalConsole';
 import { FrontendPreviewPane } from './components/FrontendPreviewPane';
 import { TestResultsGrid } from './components/TestResultsGrid';
@@ -29,6 +33,7 @@ import { apiFetch, API_BASE } from '../../lib/apiClient';
 import { nextActivity, passedTestSummary } from './game-layout';
 import styles from './learning-workspace.module.css';
 import { executePractice, readActivityDraft, saveActivityDraft, type PracticeResult } from './practice';
+import { InteractiveLesson } from './components/InteractiveLesson';
 import { useActivityDraftSync } from './useActivityDraftSync';
 // Sprint 5 — fundo do funil: primeira atividade concluída (B08 completo)
 import { track } from '../../lib/analytics';
@@ -38,6 +43,8 @@ import {
   saveWorkspacePreferences,
   WorkspaceFontSize,
 } from '../../lib/workspacePrefs';
+import { resolveLinkedCourse } from './courseDeepLink';
+import { isTheory } from '../aula/LessonContent';
 
 const BRAND = process.env.NEXT_PUBLIC_BRAND_NAME || 'NEXUS CODE';
 const BRAND_LOGO_URL = process.env.NEXT_PUBLIC_BRAND_LOGO_URL;
@@ -65,6 +72,8 @@ interface Activity {
   instructions?: string;
   language: string;
   conceptTags?: string[];
+  lessonPayload?: unknown;
+  personalizedGuidance?: { text: string; level: string } | null;
   initialCode?: string;
   testCode?: string;
   hiddenTests?: string;
@@ -98,6 +107,7 @@ interface Submission {
 }
 
 export default function HomePage() {
+  const router = useRouter();
   const { user: authUser, token: authToken, logout: authLogout, isLoading: authLoading } = useAuth();
   const [token, setToken] = useState<string | null>(authToken || (authUser ? 'cookie-auth' : null));
   const [user, setUser] = useState<User | null>(authUser);
@@ -110,9 +120,11 @@ export default function HomePage() {
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+  const selectedCourseRef = useRef<Course | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [activitiesError, setActivitiesError] = useState<string | null>(null);
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
+  const [personalizationOwnerId, setPersonalizationOwnerId] = useState<string | null>(null);
 
   const [code, setCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -394,7 +406,7 @@ export default function HomePage() {
     courseId: string | null;
     activityId: string | null;
   } | null>(null);
-  const getDeepLink = () => {
+  const getDeepLink = useCallback(() => {
     if (!deepLinkRef.current) {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -407,84 +419,19 @@ export default function HomePage() {
       }
     }
     return deepLinkRef.current;
-  };
+  }, []);
 
-  const loadCourses = async () => {
-    if (!token && !user) return;
-    try {
-      const res = await apiFetch(`${API_BASE}/courses`);
-      if (res.ok) {
-        const data = await res.json();
-        setCourses(data);
-        if (data.length > 0 && !selectedCourse) {
-          const linked = data.find(
-            (c: Course) => c.id === getDeepLink().courseId,
-          );
-          selectCourse(linked ?? data[0]);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load courses', e);
-    }
-  };
-
-  useEffect(() => {
-    if (token || user) {
-      loadCourses();
-    }
-  }, [token, user]);
-
-  const selectCourse = async (course: Course): Promise<Activity[] | null> => {
-    practiceAbortRef.current?.abort();
-    setIsPracticing(false);
-    submissionStreamAbortRef.current?.abort();
-    setStreamingSubmissionId(null);
-    setIsSubmitting(false);
-    courseFetchAbortRef.current?.abort();
-    const controller = new AbortController();
-    courseFetchAbortRef.current = controller;
-
-    setSelectedCourse(course);
-    setSelectedActivity(null);
-    setActivities([]);
-    setActivitiesError(null);
-    setSubmission(null);
-    setCourseCode(null);
-    setGitInfo(null);
-    try {
-      const res = await apiFetch(`${API_BASE}/activities?courseId=${course.id}`, {
-      
-        signal: controller.signal,
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setActivities(data);
-        if (data.length > 0) {
-          const linked = (data as Activity[]).find(
-            (a) => a.id === getDeepLink().activityId,
-          );
-          selectActivity(linked ?? data[0]);
-        }
-        return data as Activity[];
-      }
-      setActivitiesError(res.status === 403
-        ? 'Matricule-se no curso para acessar as atividades.'
-        : 'Não foi possível carregar as atividades.');
-      return null;
-    } catch (e: any) {
-      if (e.name === 'AbortError') return null;
-      console.error('Failed to load activities', e);
-      setActivitiesError('Não foi possível carregar as atividades.');
-      return null;
-    }
-  };
-
-  const selectActivity = async (act: Activity) => {
+  const selectActivity = useCallback(async (act: Activity) => {
     submissionStreamAbortRef.current?.abort();
     setStreamingSubmissionId(null);
     setIsSubmitting(false);
     courseFetchAbortRef.current?.abort();
     practiceAbortRef.current?.abort();
+
+    if (isTheory(act.lessonPayload)) {
+      router.push(`/aula/${encodeURIComponent(act.id)}`);
+      return;
+    }
 
     setSelectedActivity(act);
     const draftKey = `nexus-ide-draft:${user?.id}:${act.id}`;
@@ -507,7 +454,89 @@ export default function HomePage() {
     setLineFeedback(null);
     setShowReference(false);
     setReferenceCode(null);
-  };
+  }, [router, user?.id]);
+
+  const selectCourse = useCallback(async (course: Course, selectInitial = true): Promise<Activity[] | null> => {
+    const requestUserId = user?.id ?? null;
+    practiceAbortRef.current?.abort();
+    setIsPracticing(false);
+    submissionStreamAbortRef.current?.abort();
+    setStreamingSubmissionId(null);
+    setIsSubmitting(false);
+    courseFetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    courseFetchAbortRef.current = controller;
+
+    selectedCourseRef.current = course;
+    setSelectedCourse(course);
+    setSelectedActivity(null);
+    setPersonalizationOwnerId(null);
+    setActivities([]);
+    setActivitiesError(null);
+    setSubmission(null);
+    setCourseCode(null);
+    setGitInfo(null);
+    try {
+      const res = await apiFetch(`${API_BASE}/activities?courseId=${course.id}`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (controller.signal.aborted) return null;
+        setPersonalizationOwnerId(requestUserId);
+        setActivities(data);
+        if (selectInitial && data.length > 0) {
+          const linked = (data as Activity[]).find(
+            (a) => a.id === getDeepLink().activityId,
+          );
+          selectActivity(linked ?? data[0]);
+        }
+        return data as Activity[];
+      }
+      setActivitiesError(res.status === 403
+        ? 'Matricule-se no curso para acessar as atividades.'
+        : 'Não foi possível carregar as atividades.');
+      return null;
+    } catch (e: any) {
+      if (e.name === 'AbortError') return null;
+      console.error('Failed to load activities', e);
+      setActivitiesError('Não foi possível carregar as atividades.');
+      return null;
+    }
+  }, [getDeepLink, selectActivity, user?.id]);
+
+  const loadCourses = useCallback(async () => {
+    if (!token && !user) return;
+    try {
+      const res = await apiFetch(`${API_BASE}/courses`);
+      if (res.ok) {
+        const data: Course[] = await res.json();
+        const linkedId = getDeepLink().courseId;
+        if (linkedId && !selectedCourseRef.current) {
+          const linked = await resolveLinkedCourse(data, linkedId, async (id) => {
+            const response = await apiFetch(`${API_BASE}/courses/${encodeURIComponent(id)}`);
+            if (!response.ok) throw new Error('Não foi possível carregar o curso solicitado.');
+            return response.json() as Promise<Course>;
+          });
+          setCourses(data.some((course) => course.id === linked.id) ? data : [...data, linked]);
+          void selectCourse(linked);
+        } else {
+          setCourses(data);
+          if (data.length > 0 && !selectedCourseRef.current) void selectCourse(data[0]);
+        }
+      } else {
+        setActivitiesError('Não foi possível carregar os cursos.');
+      }
+    } catch (e) {
+      console.error('Failed to load courses', e);
+      setActivitiesError('Não foi possível carregar o curso solicitado.');
+    }
+  }, [token, user, getDeepLink, selectCourse]);
+
+  useEffect(() => {
+    if (token || user) void loadCourses();
+  }, [token, user, loadCourses]);
 
   const handleCodeChange = (value: string) => {
     setCode(value);
@@ -556,7 +585,7 @@ export default function HomePage() {
       const daily: Activity = data.activity;
       const course = courses.find((c) => c.id === daily.course?.id) ?? null;
       if (course) {
-        const loaded = await selectCourse(course);
+        const loaded = await selectCourse(course, false);
         const full = loaded?.find((a) => a.id === daily.id);
         if (full) {
           selectActivity(full);
@@ -685,6 +714,7 @@ export default function HomePage() {
     await authLogout();
     setToken(null);
     setUser(null);
+    selectedCourseRef.current = null;
     setSelectedCourse(null);
     setSelectedActivity(null);
     setSubmission(null);
@@ -967,7 +997,7 @@ export default function HomePage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {BRAND_LOGO_URL ? (
-              <img src={BRAND_LOGO_URL} alt={BRAND} style={{ maxHeight: 24 }} />
+              <Image src={BRAND_LOGO_URL} alt={BRAND} width={120} height={24} unoptimized style={{ width: 'auto', maxHeight: 24 }} />
             ) : (
               <span style={{ fontSize: 20 }}>⚡</span>
             )}
@@ -1182,7 +1212,7 @@ export default function HomePage() {
                     <div style={{ fontSize: 11, color: '#F4F4F5', fontFamily: 'monospace', wordBreak: 'break-all' }}>{gitInfo.repoFullName}</div>
                     <div style={{ fontSize: 11, color: '#A1A1AA', fontFamily: 'monospace', wordBreak: 'break-all' }}>{gitInfo.cloneUrl}</div>
                     <div style={{ fontSize: 11, color: '#A1A1AA', lineHeight: 1.5 }}>
-                      Clone com <code style={{ fontFamily: 'monospace', color: '#93c5fd' }}>git clone {gitInfo.cloneUrl}</code> e faça seus commits na branch main ou master. Cada push dispara a correção automática das atividades.
+                      O acesso ao repositório e a correção por push dependem da configuração do Gitea; esta tela não confirma que estejam disponíveis.
                     </div>
                   </div>
                 )}
@@ -1345,6 +1375,8 @@ export default function HomePage() {
                   <InstructionsPanel
                     title={selectedActivity.title}
                     description={selectedActivity.description}
+                    personalizedGuidance={personalizationOwnerId && personalizationOwnerId === user?.id &&
+                      (!authUser || authUser.id === personalizationOwnerId) ? selectedActivity.personalizedGuidance?.text : undefined}
                     language={selectedActivity.language}
                     hints={selectedActivity.instructions ? [selectedActivity.instructions] : []}
                     courseTitle={selectedCourse?.title}
@@ -1354,7 +1386,10 @@ export default function HomePage() {
                       setMobileTab(editorCollapsed ? 'editor' : 'instructions');
                     }}
                   />
+                  <div className="px-6 sm:px-8"><InteractiveLesson key={selectedActivity.id} activityId={selectedActivity.id} payload={selectedActivity.lessonPayload} /></div>
+                  <GuidedProjectReference key={selectedActivity.id} payload={selectedActivity.lessonPayload} />
                   <CuratedReferences topics={selectedActivity.conceptTags ?? []} />
+                  <KnowledgeContext topics={selectedActivity.conceptTags ?? []} />
 
                   {/* AI Tutor Actions & Line Feedback Callouts */}
                   {submission && submission.status === 'failed' && (
@@ -1482,7 +1517,9 @@ export default function HomePage() {
                       {/* Sprint 22 — rótulo honesto: heurística nunca se passa por IA */}
                       {aiHints.source === 'heuristic' && (
                         <div style={{ fontSize: 10, color: '#FCD34D', fontFamily: 'monospace', marginBottom: 6 }}>
-                          ⚠ Modo offline — dicas geradas localmente (heurística), sem modelo de IA
+                          {aiHints.fallbackReason === 'knowledge-unavailable'
+                            ? '⚠ Base de conhecimento indisponível — dicas geradas localmente (heurística), sem modelo de IA'
+                            : '⚠ Modo offline — dicas geradas localmente (heurística), sem modelo de IA'}
                         </div>
                       )}
                       {aiHints.source === 'llm' && aiHints.model && (

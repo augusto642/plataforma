@@ -6,13 +6,14 @@ import {
   LlmQuotaUnavailableError,
   type LlmUnavailableReason,
 } from './llm-client';
-import { UNTRUSTED_DATA_SYSTEM_NOTE, buildUntrustedStudentContext, formatKmsCitation, formatKmsSources, formatKnowledgeSources, KNOWLEDGE_CITATION_RULES } from './prompt-guard';
+import { CURATED_KNOWLEDGE_SYSTEM_NOTE, UNTRUSTED_DATA_SYSTEM_NOTE, buildUntrustedStudentContext, formatKmsCitation, formatKmsSources, formatKnowledgeSources, KNOWLEDGE_CITATION_RULES } from './prompt-guard';
 import { HIDDEN_TEST_FAILED_MESSAGE } from '../submissions/runner/runner.service';
 import type { SocraticTier } from './socratic-tier.service';
 import { SocraticTierService } from './socratic-tier.service';
-import { TutorKnowledgeService } from './tutor-knowledge.service';
+import { KNOWLEDGE_UNAVAILABLE_NOTICE, TutorKnowledgeService } from './tutor-knowledge.service';
 import { PromptSafetyService } from './prompt-safety.service';
 import { HeuristicTutorService, type PedagogicalFeedback } from './heuristic-tutor.service';
+import { KnowledgeUnavailableError } from '../knowledge/knowledge.service';
 
 /**
  * M12 — Dicas pedagógicas por submissão (extraído do AiService god
@@ -92,6 +93,9 @@ export class PedagogicalHintService {
       userId,
       submission.activity.conceptTags || [],
     );
+    if (feedback.fallbackReason === 'knowledge-unavailable') {
+      feedback.summary = `${KNOWLEDGE_UNAVAILABLE_NOTICE}\n\n${feedback.summary}`;
+    }
 
     // Persist AI feedback (só summary/hints: o escape é dinâmico, calculado
     // por requisição a partir da atividade e dos sinais atuais)
@@ -161,14 +165,15 @@ export class PedagogicalHintService {
         // a base por conceptTags; sem lição aprovada, nada é injetado e o
         // prompt fica idêntico ao da Sprint 22 (B1: o bloco vazio NÃO entra
         // no array — um elemento vazio gerava uma linha em branco a mais).
-        const knowledgeLessons = await this.knowledge.findKnowledgeForTopics(conceptTags);
+        const knowledgeQuery = `${activityTitle}\n${instructions}`;
+        const knowledgeLessons = await this.knowledge.findKnowledgeForTopics(conceptTags, knowledgeQuery);
         const knowledgeBlock = knowledgeLessons.length
           ? `\n${KNOWLEDGE_CITATION_RULES}\n${formatKnowledgeSources(knowledgeLessons)}\n`
           : '';
         // KMS (§13.5): passo novo após o §6.1; base de entradas vazia => [].
-        const kmsEntries = await this.knowledge.findKmsEntriesForTopics(conceptTags);
+        const kmsEntries = await this.knowledge.findKmsEntriesForTopics(conceptTags, knowledgeQuery);
         const kmsBlock = kmsEntries.length
-          ? `\n${formatKmsSources(kmsEntries.map((e) => ({ slug: e.slug, title: e.title, version: e.version, courseName: e.courseName, lessonTitle: e.lessonTitle, summary: e.summary })))}\n`
+          ? `\n${CURATED_KNOWLEDGE_SYSTEM_NOTE}\n${formatKmsSources(kmsEntries.map((e) => ({ slug: e.slug, title: e.title, version: e.version, courseName: e.courseName, lessonTitle: e.lessonTitle, summary: e.summary, markdownExcerpt: e.markdownExcerpt })))}\n`
           : '';
 
         const prompt = [
@@ -222,12 +227,16 @@ export class PedagogicalHintService {
         };
       } catch (err: any) {
         fallbackReason =
-          err instanceof LlmQuotaUnavailableError
+          err instanceof KnowledgeUnavailableError
+            ? 'knowledge-unavailable'
+            : err instanceof LlmQuotaUnavailableError
             ? 'quota-unavailable'
             : err instanceof LlmQuotaExceededError
               ? 'quota-exceeded'
               : 'provider-error';
-        this.logger.warn(`AI API call failed, falling back to heuristic tutor: ${err.message}`);
+        this.logger.warn(err instanceof KnowledgeUnavailableError
+          ? 'Knowledge unavailable; falling back to heuristic tutor'
+          : `AI API call failed, falling back to heuristic tutor: ${err.message}`);
       }
     }
 

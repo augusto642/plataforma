@@ -138,7 +138,7 @@ export async function reconcileXp(
           },
         });
         logger.log(
-          `XP reconciled for user ${d.userId} (${d.email}): ${d.actualXp} -> ${d.expectedXp} (delta ${d.delta})`,
+          `XP reconciled for user ${d.userId}: ${d.actualXp} -> ${d.expectedXp} (delta ${d.delta})`,
         );
       }
     });

@@ -6,11 +6,13 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
   Req,
   UseGuards,
+  Header,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -26,6 +28,7 @@ import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { Optional } from '@nestjs/common';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { KmsService } from '../knowledge/kms.service';
+import { CreateKmsDraftDto, CreateKmsEntryDto, PublishKmsDraftDto, RejectKmsDraftDto, ResolveKmsReviewItemDto } from '../knowledge/kms-draft.dto';
 import { ResearchService } from '../knowledge/research/research.service';
 import { TrackGenerationService } from '../knowledge/track-generation/track-generation.service';
 import { AiSpecializedRoomsService } from '../ai/ai-specialized-rooms.service';
@@ -34,8 +37,12 @@ import { UpdateAiSpecializedRoomDto } from '../ai/dto/update-ai-specialized-room
 import { RunnerDiagnosticsService } from './runner-diagnostics.service';
 import { Throttle } from '@nestjs/throttler';
 import { KnowledgeReferencesService } from './knowledge-references.service';
-import { CreateKnowledgeReferenceDto, PublishKnowledgeReferenceDto, ReviewKnowledgeReferenceDto } from './dto/knowledge-reference.dto';
+import { CreateKnowledgeReferenceDto, InspectKnowledgeReferenceDto, PublishKnowledgeReferenceDto, ReviewKnowledgeReferenceDto } from './dto/knowledge-reference.dto';
 import { JobResearchPreflightService } from './job-research-preflight.service';
+import { AdminListQueryDto } from '../common/dto/admin-list-query.dto';
+import { ApprovePipelineRevisionDto, GeneratePipelineSegmentDto, ImportPipelineRevisionDto } from '../knowledge/track-generation/pipeline.dto';
+import { CreateGuidedProjectDto, SearchRepositoriesDto } from './dto/guided-project.dto';
+import { GuidedProjectsService } from './guided-projects.service';
 
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -51,7 +58,14 @@ export class AdminController {
     @Optional() private readonly runnerDiagnostics?: RunnerDiagnosticsService,
     @Optional() private readonly references?: KnowledgeReferencesService,
     @Optional() private readonly jobResearchPreflight?: JobResearchPreflightService,
+    @Optional() private readonly guidedProjects?: GuidedProjectsService,
   ) {}
+
+  @Get('contact-messages')
+  @Header('Cache-Control', 'no-store')
+  listContactMessages(@Query() query: AdminListQueryDto) {
+    return this.adminService.listContactMessages(query);
+  }
 
   @Get('metrics')
   @Roles(Role.admin)
@@ -181,6 +195,20 @@ export class AdminController {
     return this.references!.list(status);
   }
 
+  @Get('knowledge/repository-search')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  searchRepositories(@Query() dto: SearchRepositoriesDto) {
+    if (!this.research) throw new Error('Pesquisa de repositórios indisponível.');
+    return this.research.searchRepositories(dto.query);
+  }
+
+  @Post('knowledge/curation-candidates/:id/guided-project')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  createGuidedProject(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateGuidedProjectDto, @CurrentUser() user: JwtPayload) {
+    if (!this.guidedProjects) throw new Error('Criação de projetos indisponível.');
+    return this.guidedProjects.create(id, dto, user.sub);
+  }
+
   @Post('knowledge/references')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   createKnowledgeReference(@Body() dto: CreateKnowledgeReferenceDto, @CurrentUser() user: JwtPayload) {
@@ -231,6 +259,18 @@ export class AdminController {
       candidateId: candidate.id, kind: reference.kind, title: reference.title,
       url: reference.url, author: reference.author, license: reference.license,
     });
+  }
+
+  @Post('knowledge/curation-candidates/:id/inspect')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async inspectCurationReference(@Param('id', ParseUUIDPipe) id: string, @Body() dto: InspectKnowledgeReferenceDto, @CurrentUser() user: JwtPayload) {
+    if (!this.research || !this.references) throw new Error('Serviço de curadoria indisponível.');
+    const candidate = await this.references.requestResearchDraft(id, user.sub, { contentProcessingAuthorized: dto.contentProcessingAuthorized === true });
+    const reference = candidate.reference;
+    return this.research.inspectReference({
+      candidateId: candidate.id, kind: reference.kind, title: reference.title,
+      url: reference.url, author: reference.author, license: reference.license,
+    }, { contentProcessingAuthorized: dto.contentProcessingAuthorized === true });
   }
 
   @Post('knowledge/curation-candidates/:id/publish')
@@ -296,11 +336,48 @@ export class AdminController {
     return this.kms!.listEntries();
   }
 
+  @Get('knowledge/entries/capabilities')
+  getKmsEntryCapabilities() {
+    return this.kms!.getEntryCapabilities();
+  }
+
+  @Post('knowledge/entries/drafts')
+  @HttpCode(HttpStatus.CREATED)
+  createKmsEntryDraft(@Body() dto: CreateKmsEntryDto, @CurrentUser() user: JwtPayload) {
+    return this.kms!.createEntryDraft(dto, user.sub);
+  }
+
   @Get('knowledge/entries/:slug')
   @Roles(Role.admin)
   @UseGuards(JwtAuthGuard, RolesGuard)
   getKmsEntry(@Param('slug') slug: string) {
     return this.kms!.getEntry(slug);
+  }
+
+  @Post('knowledge/entries/:slug/drafts')
+  createKmsDraft(@Param('slug') slug: string, @Body() dto: CreateKmsDraftDto, @CurrentUser() user: JwtPayload) {
+    return this.kms!.createDraft(slug, dto, user.sub);
+  }
+
+  @Post('knowledge/entries/:slug/versions/:n/publish')
+  publishKmsDraft(
+    @Param('slug') slug: string, @Param('n', ParseIntPipe) version: number,
+    @Body() dto: PublishKmsDraftDto, @CurrentUser() user: JwtPayload,
+  ) {
+    return this.kms!.publishDraft(slug, version, dto.reviewHash, user.sub);
+  }
+
+  @Post('knowledge/entries/:slug/versions/:n/reject')
+  rejectKmsDraft(
+    @Param('slug') slug: string, @Param('n', ParseIntPipe) version: number,
+    @Body() dto: RejectKmsDraftDto, @CurrentUser() user: JwtPayload,
+  ) {
+    return this.kms!.rejectDraft(slug, version, dto.reason, user.sub);
+  }
+
+  @Post('knowledge/entries/:slug/archive')
+  archiveKmsEntry(@Param('slug') slug: string, @Body() dto: RejectKmsDraftDto, @CurrentUser() user: JwtPayload) {
+    return this.kms!.archiveEntry(slug, dto.reason, user.sub);
   }
 
   @Post('knowledge/entries/:slug/versions/:n/approve')
@@ -350,13 +427,10 @@ export class AdminController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   resolveKmsReviewItem(
     @Param('id') id: string,
-    @Body() dto: { action: string; targetEntrySlug?: string; reason: string },
-    @Req() req: any,
+    @Body() dto: ResolveKmsReviewItemDto,
+    @CurrentUser() user: JwtPayload,
   ) {
-    // resolvedBy é o admin autenticado; a decisão fica pending-sync até o kms-apply.
-    const adminId = req?.user?.sub;
-    if (!adminId) throw new Error('resolve exige admin autenticado');
-    return this.kms!.resolveReviewItem(id, dto, adminId);
+    return this.kms!.resolveReviewItem(id, dto, user.sub);
   }
 
   @Get('knowledge/evolution-report')
@@ -394,27 +468,41 @@ export class AdminController {
     return this.tracks!.listSegments(goal);
   }
 
+  @Get('knowledge/tracks/:goal/segments/:stage/revisions/:version')
+  @Roles(Role.admin)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  getTrackRevision(@Param('goal') goal: string, @Param('stage') stage: string, @Param('version', ParseIntPipe) version: number) {
+    return this.tracks!.state!.revision(goal, stage, version);
+  }
+
   @Post('knowledge/tracks/:goal/segments/:stage/generate')
   @Roles(Role.admin)
   @UseGuards(JwtAuthGuard, RolesGuard)
   generateTrackSegment(
     @Param('goal') goal: string,
     @Param('stage') stage: string,
-    @Body() dto: { title: string; topics: string[]; stageOrder: number; language?: string },
+    @Body() dto: GeneratePipelineSegmentDto,
   ) {
     return this.tracks!.enqueueSegment({
       goal, goalSlug: goal, stageSlug: stage, stageTitle: dto.title, topics: dto.topics,
-      stageOrder: dto.stageOrder, language: dto.language || 'python', trigger: 'T3',
+      stageOrder: dto.stageOrder, language: dto.language || 'python', segmentVersion: dto.segmentVersion, trigger: 'T3',
+      generationMode: dto.generationMode, includeProject: dto.includeProject,
+      targetLevel: dto.targetLevel, learningObjective: dto.learningObjective,
     });
   }
 
   @Post('knowledge/tracks/:goal/segments/:stage/approve')
   @Roles(Role.admin)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  approveTrackSegment(@Param('goal') goal: string, @Param('stage') stage: string, @Req() req: any) {
-    const adminId = req?.user?.sub;
-    if (!adminId) throw new Error('approve exige admin autenticado');
-    return this.tracks!.approveSegment(goal, stage, adminId);
+  approveTrackSegment(@Param('goal') goal: string, @Param('stage') stage: string, @Body() dto: ApprovePipelineRevisionDto, @CurrentUser() user: JwtPayload) {
+    return this.tracks!.approveSegment(goal, stage, user.sub, dto.version, dto.contentHash);
+  }
+
+  @Post('knowledge/tracks/:goal/segments/:stage/import')
+  @Roles(Role.admin)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  importTrackSegment(@Param('goal') goal: string, @Param('stage') stage: string, @Body() dto: ImportPipelineRevisionDto, @CurrentUser() user: JwtPayload) {
+    return this.tracks!.importSegment(goal, stage, dto.payload, user.sub);
   }
 
   @Get('knowledge/tracks/:goal/segments/:stage/progress')

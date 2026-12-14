@@ -16,7 +16,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import { ActivitiesService } from '../activities/activities.service';
 import { ActivityAccessService } from '../activities/activity-access.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';

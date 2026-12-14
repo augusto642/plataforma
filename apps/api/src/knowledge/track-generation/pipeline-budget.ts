@@ -1,5 +1,6 @@
 /**
- * Orçamento do pipeline (DESIGN-REUSO §3 — R4; espelho TS de
+ * Legado offline, não usado pelo runtime. O orçamento operacional fica no
+ * PipelineBudgetService em PostgreSQL. Espelho histórico TS de
  * scripts/pipeline-budget.mjs, mesmas constantes, mesmos arquivos).
  * Conta do SISTEMA, sem userId, nunca debitada de aluno (Q5 é outra conta).
  * Teto default 200/dia = PROPOSTA pendente de aprovação do Augusto (Q7).

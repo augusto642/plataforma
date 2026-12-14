@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { MaterialIcon } from '../../../components/MaterialIcon';
 
 // B40/A4 (Sprint 13) — Topbar do admin com dados REAIS.
 // Antes: pill "Piston Engine: 42ms" de um SystemMetric fictício, botão
@@ -86,7 +87,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
         </div>
 
         <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FFA116]/10 border border-[#FFA116]/30 text-xs text-[#FFA116] font-mono">
-          <span>👑</span>
+          <MaterialIcon name="verified" className="text-[16px]" />
           <span className="font-semibold uppercase tracking-wide">Área Administrativa</span>
         </div>
       </div>
@@ -105,6 +106,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
           <input
             id="admin-global-search"
             type="text"
+            aria-label="Buscar usuários por nome ou e-mail"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Buscar usuários por nome ou e-mail..."
@@ -123,6 +125,8 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
         <div className="relative">
           <button
             onClick={() => setShowUserMenu(!showUserMenu)}
+            aria-expanded={showUserMenu}
+            aria-label="Menu da conta administrativa"
             className="flex items-center gap-2.5 p-1.5 rounded-xl bg-[#181820] hover:bg-[#1F1F28] border border-[#27272A] transition-all"
           >
             <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#8257E5] to-[#FFA116] flex items-center justify-center font-bold text-white text-xs shadow-[0_0_10px_rgba(130,87,229,0.3)]">
@@ -151,21 +155,21 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
                 href="/dashboard"
                 className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-[#A1A1AA] hover:text-white hover:bg-[#27272A] transition-colors"
               >
-                <span>🚀</span>
+                <MaterialIcon name="school" className="text-[18px]" />
                 <span>Visão de Estudante</span>
               </Link>
               <Link
                 href="/ide"
                 className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-[#A1A1AA] hover:text-white hover:bg-[#27272A] transition-colors"
               >
-                <span>💻</span>
+                <MaterialIcon name="terminal" className="text-[18px]" />
                 <span>Editor Monaco IDE</span>
               </Link>
               <Link
                 href="/settings"
                 className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-[#A1A1AA] hover:text-white hover:bg-[#27272A] transition-colors"
               >
-                <span>⚙️</span>
+                <MaterialIcon name="settings" className="text-[18px]" />
                 <span>Configurações</span>
               </Link>
             </div>

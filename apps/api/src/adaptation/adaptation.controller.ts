@@ -37,4 +37,14 @@ export class AdaptationController {
   getLearnerModel(@CurrentUser() user: JwtPayload) {
     return this.learnerModel.getLearnerModel(user.sub);
   }
+
+  @Get('knowledge-map')
+  /** Mapa de domínio com a fila de revisões vencidas, derivado de evidências reais. */
+  async getKnowledgeMap(@CurrentUser() user: JwtPayload) {
+    const [model, reviews] = await Promise.all([
+      this.learnerModel.getLearnerModel(user.sub),
+      this.adaptation.getDueReviews(user.sub),
+    ]);
+    return { ...model, reviews };
+  }
 }

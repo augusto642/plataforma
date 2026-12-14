@@ -11,7 +11,7 @@
     "test:watch": "jest --watch",
     "test:coverage": "jest --runInBand --coverage",
     "test:credentials": "node --test src/credentials/open-badges.test.mjs src/credentials/credentials.runtime.test.mjs",
-    "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
+    "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --max-warnings 0",
     "reconcile:xp": "node dist/reconcile-xp.cli.js"
   },
   "dependencies": {

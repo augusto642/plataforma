@@ -5,6 +5,7 @@ import React from 'react';
 interface InstructionsPanelProps {
   title: string;
   description: string;
+  personalizedGuidance?: string;
   difficulty?: string;
   language?: string;
   hints?: string[];
@@ -16,6 +17,7 @@ interface InstructionsPanelProps {
 export const InstructionsPanel: React.FC<InstructionsPanelProps> = ({
   title,
   description,
+  personalizedGuidance,
   difficulty,
   language = 'TypeScript',
   hints = [],
@@ -58,6 +60,11 @@ export const InstructionsPanel: React.FC<InstructionsPanelProps> = ({
       <div className="text-sm text-[#bdcbc3] leading-7">
         <p className="whitespace-pre-wrap">{description}</p>
       </div>
+
+      {personalizedGuidance && <section className="mt-7 rounded-xl border border-[#8ccf9d24] bg-[#1b2c22] p-4 text-sm" aria-label="Orientação para seu perfil">
+        <h2 className="font-semibold text-[#c1e8ca]">Orientação para seu perfil</h2>
+        <p className="mt-2 whitespace-pre-wrap">{personalizedGuidance}</p>
+      </section>}
 
       {hints.length > 0 && (
         <div className="mt-7 p-4 rounded-xl border border-[#8ccf9d24] bg-[#1b2c22]">

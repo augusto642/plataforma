@@ -1,0 +1,142 @@
+# Somente desenvolvimento local. Use scripts/local-services.mjs para gerar os
+# segredos e combinar este arquivo com docker-compose.piston-worker.yml.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-gitea.sql:/docker-entrypoint-initdb.d/init-gitea.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD:?}']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  gitea:
+    image: gitea/gitea:1.24.5
+    environment:
+      GITEA__database__DB_TYPE: postgres
+      GITEA__database__HOST: postgres:5432
+      GITEA__database__NAME: gitea
+      GITEA__database__USER: ${POSTGRES_USER:?}
+      GITEA__database__PASSWD: ${POSTGRES_PASSWORD:?}
+      GITEA__server__ROOT_URL: http://localhost:${GITEA_HTTP_PORT:-3030}/
+      GITEA__server__SSH_PORT: ${GITEA_SSH_PORT:-2222}
+      GITEA__security__INSTALL_LOCK: 'true'
+      GITEA__service__DISABLE_REGISTRATION: 'true'
+      GITEA__service__REQUIRE_SIGNIN_VIEW: 'true'
+      GITEA__webhook__ALLOWED_HOST_LIST: api
+    ports:
+      - '127.0.0.1:${GITEA_HTTP_PORT:-3030}:3000'
+      - '127.0.0.1:${GITEA_SSH_PORT:-2222}:22'
+    volumes:
+      - giteadata:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://localhost:3000/api/healthz']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+  db-migrate:
+    image: ${COMPOSE_PROJECT_NAME:?}-api:local
+    command: ['sh', '-c', 'cd /app/apps/api && node_modules/.bin/prisma migrate deploy']
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+  api:
+    image: ${COMPOSE_PROJECT_NAME:?}-api:local
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.prod
+    ports:
+      - '127.0.0.1:${API_PORT:-3000}:3000'
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?}
+      CERTIFICATE_HMAC_SECRET: ${CERTIFICATE_HMAC_SECRET:?}
+      BILLING_WEBHOOK_SECRET: ${BILLING_WEBHOOK_SECRET:?}
+      GITEA_WEBHOOK_SECRET: ${GITEA_WEBHOOK_SECRET:?}
+      GITEA_TOKEN: ${GITEA_TOKEN:-}
+      GITEA_URL: http://gitea:3000
+      GITEA_ORG: ${GITEA_ORG:?}
+      GITEA_ENABLED: 'true'
+      PISTON_ENABLED: 'true'
+      PISTON_URL: http://piston-gateway:2000
+      PISTON_AUTH_TOKEN: ${PISTON_AUTH_TOKEN:?}
+      PISTON_TIMEOUT_MS: ${PISTON_TIMEOUT_MS:-5000}
+      KNOWLEDGE_STORE: db
+      PIPELINE_LLM_DAILY_CAP: ${PIPELINE_LLM_DAILY_CAP:-200}
+      CORS_ORIGIN: http://localhost:${WEB_PORT:-3001}
+      WEB_PUBLIC_URL: http://localhost:${WEB_PORT:-3001}
+      MAILER_PROVIDER: log
+      AI_TUTOR_ENABLED: 'false'
+      BILLING_MODE: test
+      BILLING_PROVIDER: simulated
+      ALPHA_FREE_MODE: 'true'
+    networks:
+      - default
+      - piston-private
+    volumes:
+      - knowledgedata:/app/data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://localhost:3000/health']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      gitea:
+        condition: service_healthy
+      piston-gateway:
+        condition: service_healthy
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile.prod
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-3000}
+        NEXT_PUBLIC_ALPHA_FREE_MODE: 'true'
+    ports:
+      - '127.0.0.1:${WEB_PORT:-3001}:3001'
+    environment:
+      API_URL: http://api:3000
+      NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-3000}
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  giteadata:
+  knowledgedata:

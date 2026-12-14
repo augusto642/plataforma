@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
 import { calculateNextReview } from './spaced-review';
+import { selectPersonalizedGuidance } from '../knowledge/track-generation/personalized-guidance';
 
 /** Mesmo padrão de `SubmissionsService`: P2002 por duck-typing (code). */
 function isPrismaP2002(error: unknown): boolean {
@@ -194,14 +195,29 @@ export class ActivitiesService {
     const course = activities[0]?.course;
     const canSeePrivilegedFields =
       userRole === 'admin' || (userRole === 'instructor' && !!userId && course?.instructorId === userId);
+    const profile = await this.profileForGuidance(userId, activities.map((activity) => activity.lessonPayload));
 
     return activities.map((act) => {
       const { referenceSolution, hiddenTests, course: _course, ...rest } = act;
+      const personalizedGuidance = this.guidanceFor(rest.lessonPayload, profile);
       if (canSeePrivilegedFields) {
-        return { ...rest, hiddenTests, referenceSolution };
+        return { ...rest, hiddenTests, referenceSolution, personalizedGuidance };
       }
-      return rest;
+      return { ...rest, personalizedGuidance };
     });
+  }
+
+  private async profileForGuidance(userId: string | undefined, lessons: unknown[]): Promise<unknown> {
+    if (!userId || !lessons.some((lesson) => lesson && typeof lesson === 'object' && !Array.isArray(lesson) && 'personalizedGuidance' in lesson)) return null;
+    const investigation = await this.prisma.trackInvestigation.findUnique({
+      where: { userId }, select: { profileSnapshot: true },
+    });
+    return investigation?.profileSnapshot ?? null;
+  }
+
+  private guidanceFor(lesson: unknown, profile: unknown) {
+    if (!lesson || typeof lesson !== 'object' || Array.isArray(lesson) || !('personalizedGuidance' in lesson)) return null;
+    return selectPersonalizedGuidance(lesson.personalizedGuidance, profile);
   }
 
   async findById(id: string, userRole: string = 'student', userId?: string) {
@@ -226,6 +242,8 @@ export class ActivitiesService {
         activity.course.instructorId === userId);
 
     const { referenceSolution, hiddenTests, course, ...rest } = activity;
+    const profile = await this.profileForGuidance(userId, [rest.lessonPayload]);
+    const personalizedGuidance = this.guidanceFor(rest.lessonPayload, profile);
     const publicCourse = {
       id: course.id,
       title: course.title,
@@ -233,10 +251,10 @@ export class ActivitiesService {
     };
 
     if (canSeePrivilegedFields) {
-      return { ...rest, course: publicCourse, hiddenTests, referenceSolution };
+      return { ...rest, course: publicCourse, hiddenTests, referenceSolution, personalizedGuidance };
     }
 
-    return { ...rest, course: publicCourse };
+    return { ...rest, course: publicCourse, personalizedGuidance };
   }
 
   async getDaily(userId: string) {

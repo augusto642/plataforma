@@ -4,7 +4,7 @@ import { CacheModule } from '../cache/cache.module';
 import { ActivityAccessModule } from '../activities/activity-access.module';
 import { GamificationModule } from '../gamification/gamification.module';
 import { EvaluatorService } from './evaluator/evaluator.service';
-import { PistonRunnerService } from './runner/runner.service';
+import { RunnerModule } from './runner/runner.module';
 import { SubmissionEventsService } from './submission-events.service';
 import { SubmissionProcessor } from './submission.processor';
 import { SubmissionsController } from './submissions.controller';
@@ -12,6 +12,7 @@ import { SubmissionsService } from './submissions.service';
 
 @Module({
   imports: [
+    RunnerModule,
     ActivityAccessModule,
     BullModule.registerQueue({
       name: 'submissions',
@@ -27,10 +28,9 @@ import { SubmissionsService } from './submissions.service';
   providers: [
     SubmissionsService,
     EvaluatorService,
-    PistonRunnerService,
     SubmissionProcessor,
     SubmissionEventsService,
   ],
-  exports: [SubmissionsService, EvaluatorService, PistonRunnerService, SubmissionEventsService],
+  exports: [SubmissionsService, EvaluatorService, RunnerModule, SubmissionEventsService],
 })
 export class SubmissionsModule {}

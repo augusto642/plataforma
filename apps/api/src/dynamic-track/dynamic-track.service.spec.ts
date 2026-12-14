@@ -1,4 +1,4 @@
-import { ConflictException, HttpException, HttpStatus } from '@nestjs/common';
+import { ConflictException, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import {
   DynamicTrackService,
   trackInvestigationJobId,
@@ -287,6 +287,7 @@ describe('DynamicTrackService.getMyInvestigation', () => {
     const view = await service.getMyInvestigation('user-1');
     expect(view!.rationaleText).toContain('Ciência de Dados');
     expect(view!.rationaleText).toContain('Python');
+    expect(view!.profilePreferences?.experienceLevel).toBe('junior');
   });
 
   it('ready com múltiplos careerGoals no snapshot inclui contexto no rationaleText', async () => {
@@ -460,7 +461,7 @@ describe('DynamicTrackService.runInvestigation', () => {
   });
 
   it('ready profile-only quando a pesquisa falha (fail-closed)', async () => {
-    const { service, prisma, research, mailer } = buildService({
+    const { service, prisma, mailer } = buildService({
       research: {
         collect: jest.fn().mockRejectedValue(new Error('sem chave de busca')),
       },
@@ -582,6 +583,7 @@ describe('DynamicTrackService.runInvestigation', () => {
       },
       mailer: null,
     });
+
     (prisma.trackInvestigation.findUnique as jest.Mock).mockResolvedValue(investigationRow());
     (prisma.diagnosticResult.findFirst as jest.Mock).mockResolvedValue(null);
     (prisma.trackInvestigation.update as jest.Mock).mockImplementation(
@@ -596,6 +598,18 @@ describe('DynamicTrackService.runInvestigation', () => {
     expect(result.basis).toBe('profile-only');
     expect((prisma.trackInvestigation.update as jest.Mock).mock.calls[0][0].data.rationale)
       .not.toHaveProperty('marketSkills');
+  });
+
+  it('não apresenta sinais sem fonte identificada como evidência de mercado', async () => {
+    const { service, prisma } = buildService({ research: null, mailer: null });
+    (prisma.trackInvestigation.findUnique as jest.Mock).mockResolvedValue(investigationRow({
+      status: 'ready',
+      rationale: { marketSkills: [{
+        skill: 'Python', mentions: 1, sampleSize: 1, sources: [' ', ''],
+        sourceUrls: [], collectedAt: '2026-11-14T12:30:00.000Z',
+      }] },
+    }));
+    expect((await service.getMyInvestigation('user-1'))?.marketSkillEvidence).toEqual([]);
   });
 
   it('diagnóstico do aluno tem precedência sobre objetivo e hint', async () => {
@@ -637,12 +651,13 @@ describe('DynamicTrackService.runInvestigation', () => {
   });
 
   it('e-mail falho não derruba a investigação (pending-smtp, continua ready)', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     const { service, prisma, mailer } = buildService({
       research: null,
       mailer: {
         sendTrackReady: jest
           .fn()
-          .mockRejectedValue(new Error('SMTP não configurado')),
+          .mockRejectedValue(new Error('SMTP falhou para a@b.c')),
       },
     });
     (prisma.trackInvestigation.findUnique as jest.Mock)
@@ -667,6 +682,9 @@ describe('DynamicTrackService.runInvestigation', () => {
     );
     expect(statuses[0].status).toBe('ready');
     expect(statuses[1].emailStatus).toBe('pending-smtp');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('emailStatus pending-smtp'));
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('a@b.c');
+    warn.mockRestore();
   });
 
   it('sem mailer ⇒ pending-smtp, investigação continua ready', async () => {

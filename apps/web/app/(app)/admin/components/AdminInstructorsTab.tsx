@@ -17,6 +17,7 @@ interface AdminInstructorsTabProps {
   total: number;
   instructorsError: string | null;
   onOpenCreateModal: () => void;
+  onManageAll: () => void;
 }
 
 export const AdminInstructorsTab: React.FC<AdminInstructorsTabProps> = ({
@@ -24,6 +25,7 @@ export const AdminInstructorsTab: React.FC<AdminInstructorsTabProps> = ({
   total,
   instructorsError,
   onOpenCreateModal,
+  onManageAll,
 }) => {
   const totalCourses = instructors.reduce((acc, i) => acc + i.instructedCoursesCount, 0);
 
@@ -34,7 +36,7 @@ export const AdminInstructorsTab: React.FC<AdminInstructorsTabProps> = ({
           <h2 className="text-xl font-bold text-white font-heading">Instrutores</h2>
           <p className="text-xs text-[#A1A1AA] mt-0.5">
             {formatNumber(total)} instrutor(es) reais na plataforma ·{' '}
-            {formatNumber(totalCourses)} curso(s) ministrados por eles (GET /admin/users).
+            {formatNumber(totalCourses)} curso(s) ministrados pelos instrutores exibidos nesta página.
           </p>
         </div>
         <button
@@ -106,6 +108,7 @@ export const AdminInstructorsTab: React.FC<AdminInstructorsTabProps> = ({
       )}
 
       <div className="bg-[#181820] border border-[#27272A] rounded-xl p-4 text-xs text-zinc-300">
+        <button type="button" onClick={onManageAll} className="mb-3 block rounded-lg border border-[#3F3F46] px-3 py-2 font-semibold text-white">Gerenciar todos os instrutores</button>
         <span className="font-bold text-white">Campos não exibidos:</span> avaliação (rating),
         especializações e “alunos ativos por instrutor” não são retornados pela API — os valores
         fabricados que esta tela mostrava foram removidos. Designar trilhas a instrutores também

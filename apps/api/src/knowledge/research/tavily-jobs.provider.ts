@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '../../cache/cache.service';
 import {
@@ -8,6 +8,7 @@ import {
   type MarketQuery,
 } from './providers';
 import { reserveJobResearchCall } from './market-budget';
+import { IntegrationSecretsService } from '../integration-secrets.service';
 
 const API_URL = 'https://api.tavily.com/search';
 const DEFAULT_TIMEOUT_MS = 8_000;
@@ -27,14 +28,19 @@ export class TavilyJobsProvider implements JobMarketSourceProvider {
   constructor(
     private readonly config: ConfigService,
     private readonly cache: CacheService,
+    @Optional() private readonly secrets?: IntegrationSecretsService,
   ) {}
 
-  isConfigured(): boolean {
-    return Boolean(this.config.get<string>('TAVILY_API_KEY')?.trim());
+  private apiKey() {
+    return this.secrets ? this.secrets.get('TAVILY_API_KEY') : Promise.resolve(this.config.get<string>('TAVILY_API_KEY')?.trim());
+  }
+
+  async isConfigured(): Promise<boolean> {
+    return Boolean(await this.apiKey());
   }
 
   async searchDocuments(query: MarketQuery): Promise<JobMarketDocument[]> {
-    const apiKey = this.config.get<string>('TAVILY_API_KEY')?.trim();
+    const apiKey = await this.apiKey();
     if (!apiKey) {
       throw new ProviderUnavailable(this.id, 'TAVILY_API_KEY ausente');
     }

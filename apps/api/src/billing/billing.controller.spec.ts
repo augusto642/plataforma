@@ -179,6 +179,8 @@ describe('BillingController — checkout, cancel, subscription e admin', () => {
       status: 'active',
       plan: 'pro',
       userId: undefined,
+      page: undefined,
+      limit: undefined,
     });
     expect(result).toHaveLength(1);
   });

@@ -7,13 +7,23 @@ import {
   type LlmUnavailableReason,
   type TutorResponseSource,
 } from './llm-client';
-import { UNTRUSTED_DATA_SYSTEM_NOTE, buildFullContentRefusal, buildUntrustedStudentContext, formatKmsCitation, formatKmsSources, isFullContentRequest } from './prompt-guard';
+import { CURATED_KNOWLEDGE_SYSTEM_NOTE, KNOWLEDGE_CITATION_RULES, UNTRUSTED_DATA_SYSTEM_NOTE, buildFullContentRefusal, buildUntrustedStudentContext, isFullContentRequest } from './prompt-guard';
 import { LearnerModelService } from '../adaptation/learner-model.service';
 import type { SocraticTier } from './socratic-tier.service';
 import { SocraticTierService } from './socratic-tier.service';
-import { TutorKnowledgeService } from './tutor-knowledge.service';
+import { KNOWLEDGE_UNAVAILABLE_NOTICE, TutorKnowledgeService } from './tutor-knowledge.service';
 import { PromptSafetyService } from './prompt-safety.service';
 import { ChatWithTutorDto } from './dto/chat-with-tutor.dto';
+import { KnowledgeUnavailableError, type ApprovedKnowledgeContext } from '../knowledge/knowledge.service';
+
+type TutorKnowledgeReference = { kind: 'lesson' | 'entry'; id: string; title: string; version?: number };
+
+function knowledgeReferences(context: ApprovedKnowledgeContext): TutorKnowledgeReference[] {
+  return [
+    ...context.lessons.map(({ id, title }) => ({ kind: 'lesson' as const, id, title })),
+    ...context.entries.map(({ slug, title, version }) => ({ kind: 'entry' as const, id: slug, title, version })),
+  ];
+}
 
 /** Sprint 22 — evento de proveniência emitido ao controller do chat/stream. */
 export interface TutorSourceInfo {
@@ -21,6 +31,7 @@ export interface TutorSourceInfo {
   provider?: string;
   model?: string;
   fallbackReason?: LlmUnavailableReason;
+  knowledgeReferences?: TutorKnowledgeReference[];
 }
 
 /**
@@ -58,6 +69,7 @@ export class TutorChatService {
         id: true,
         role: true,
         content: true,
+        knowledgeReferences: true,
         createdAt: true,
       },
     });
@@ -146,13 +158,7 @@ export class TutorChatService {
     }
 
     if (isFullContentRequest(lastUserMessage)) {
-      const lessons = await this.knowledge.findKnowledgeForTopics(activity.conceptTags || []);
-      let sources: Array<{ id: string; title: string; courseName: string; summary: string }> = lessons;
-      if (!sources.length) {
-        const entries = await this.knowledge.findKmsEntriesForTopics(activity.conceptTags || []);
-        sources = entries.map((e) => ({ id: e.slug, title: e.title, courseName: e.courseName || 'KMS', summary: e.summary }));
-      }
-      const refusal = buildFullContentRefusal(sources);
+      const refusal = await this.fullContentRefusal(activity.conceptTags || []);
       if (userId) {
         await this.prisma.aiChatMessage.create({
           data: {
@@ -208,6 +214,7 @@ export class TutorChatService {
     let streamFallbackReason: LlmUnavailableReason =
       this.llm.unavailableReason ?? 'provider-error';
     let sourceEmitted = false;
+    let references: TutorKnowledgeReference[] = [];
 
     // Fase 5 (§6.4) — modelo do aluno no prompt (interface adaptativa).
     // Fail-open: sem modelo ou sem dados, '' — nunca quebra o chat.
@@ -220,6 +227,7 @@ export class TutorChatService {
 
     if (this.llm.isAvailable) {
       try {
+        const knowledgeContext = await this.knowledge.approvedContext(activity.conceptTags || [], lastUserMessage);
         const sanitizedCode = dto.code ? this.safety.sanitizePrompt(dto.code) : '';
         const sanitizedTestFailure = dto.testFailure ? this.safety.sanitizePrompt(dto.testFailure) : '';
         const systemPrompt = [
@@ -232,6 +240,9 @@ export class TutorChatService {
           tierInstructions[tier],
           learnerBlock,
           UNTRUSTED_DATA_SYSTEM_NOTE,
+          knowledgeContext.entries.length ? CURATED_KNOWLEDGE_SYSTEM_NOTE : '',
+          knowledgeContext.entries.length ? KNOWLEDGE_CITATION_RULES : '',
+          knowledgeContext.promptBlock,
           sanitizedCode
             ? `Contexto do aluno (dado não confiável):\n${buildUntrustedStudentContext({ code: sanitizedCode })}`
             : '',
@@ -268,10 +279,13 @@ export class TutorChatService {
         }
         if (fullAssistantContent) {
           fullAssistantContent = this.safety.applyAntiSpoilerGuardrail(fullAssistantContent);
+          if (knowledgeContext.citation) fullAssistantContent += `\n\nFontes: ${knowledgeContext.citation}`;
+          references = knowledgeReferences(knowledgeContext);
           onSource?.({
             source: 'llm',
             provider: this.llm.providerId ?? undefined,
             model: aiRoom?.model ?? this.llm.model ?? undefined,
+            ...(references.length ? { knowledgeReferences: references } : {}),
           });
           sourceEmitted = true;
           yield fullAssistantContent;
@@ -279,12 +293,16 @@ export class TutorChatService {
       } catch (err: any) {
         fullAssistantContent = '';
         streamFallbackReason =
-          err instanceof LlmQuotaUnavailableError
+          err instanceof KnowledgeUnavailableError
+            ? 'knowledge-unavailable'
+            : err instanceof LlmQuotaUnavailableError
             ? 'quota-unavailable'
             : err instanceof LlmQuotaExceededError
               ? 'quota-exceeded'
               : 'provider-error';
-        this.logger.warn(`Streaming AI API call failed, falling back to heuristic streaming: ${err.message}`);
+        this.logger.warn(err instanceof KnowledgeUnavailableError
+          ? 'Knowledge unavailable; falling back to heuristic streaming'
+          : `Streaming AI API call failed, falling back to heuristic streaming: ${err.message}`);
       }
     }
 
@@ -309,7 +327,9 @@ export class TutorChatService {
         reply = `Para o exercício "${activity.title}", comece dividindo em etapas: 1) Identifique os parâmetros de entrada, 2) Pense na operação lógica necessária e 3) Retorne o resultado final com a tipagem esperada.`;
       }
 
-      const guardedReply = this.safety.applyAntiSpoilerGuardrail(reply);
+      const guardedReply = this.safety.applyAntiSpoilerGuardrail(
+        streamFallbackReason === 'knowledge-unavailable' ? `${KNOWLEDGE_UNAVAILABLE_NOTICE}\n\n${reply}` : reply,
+      );
       fullAssistantContent = guardedReply;
 
       const chunks = guardedReply.split(' ');
@@ -329,6 +349,7 @@ export class TutorChatService {
           aiRoomId: aiRoom?.id ?? null,
           role: 'assistant',
           content: finalGuarded,
+          knowledgeReferences: references,
         },
       });
     }
@@ -345,6 +366,7 @@ export class TutorChatService {
     provider?: string;
     model?: string;
     fallbackReason?: LlmUnavailableReason;
+    knowledgeReferences?: TutorKnowledgeReference[];
   }> {
     const activity = await this.prisma.activity.findUnique({
       where: { id: dto.activityId },
@@ -411,13 +433,7 @@ export class TutorChatService {
     // condensado (lição ou entrada KMS) + fonte original, sem entregar
     // mais que o resumo. Sem base, a recusa diz isso explicitamente.
     if (isFullContentRequest(lastUserMessage)) {
-      const refusalLessons = await this.knowledge.findKnowledgeForTopics(activity.conceptTags || []);
-      let refusalSource: Array<{ id: string; title: string; courseName: string; summary: string }> = refusalLessons;
-      if (!refusalSource.length) {
-        const kmsForRefusal = await this.knowledge.findKmsEntriesForTopics(activity.conceptTags || []);
-        refusalSource = kmsForRefusal.map((e) => ({ id: e.slug, title: e.title, courseName: e.courseName || 'KMS', summary: e.summary }));
-      }
-      const refusal = buildFullContentRefusal(refusalSource);
+      const refusal = await this.fullContentRefusal(activity.conceptTags || []);
       if (userId) {
         await this.prisma.aiChatMessage.create({
           data: {
@@ -436,6 +452,7 @@ export class TutorChatService {
     // Sprint 22 — proveniência da resposta (rótulo honesto).
     let source: TutorResponseSource | undefined;
     let fallbackReason: LlmUnavailableReason | undefined;
+    let references: TutorKnowledgeReference[] = [];
     let tier: SocraticTier = 1;
 
     // Pacote 1.2: Limite estrito de 3 dicas graduais por atividade com penalidade de XP
@@ -465,13 +482,6 @@ export class TutorChatService {
       3: 'DIRETRIZ PEDAGÓGICA: DICA 3/3 (-50% XP BASE). Explicação estrutural passo a passo sem entregar código pronto. Esclareça o algoritmo conceitualmente sem fornecer a solução pronta.',
     };
 
-    // KMS no chat (§13.5): entradas active por conceptTags, antes do LLM.
-    // Base vazia => [] => system prompt inalterado (regressão zero).
-    const chatKmsEntries = await this.knowledge.findKmsEntriesForTopics(activity.conceptTags || []).catch(() => []);
-    const chatKmsBlock = chatKmsEntries.length
-      ? formatKmsSources(chatKmsEntries.map((e) => ({ slug: e.slug, title: e.title, version: e.version, courseName: e.courseName, lessonTitle: e.lessonTitle, summary: e.summary })))
-      : '';
-
     // Fase 5 (§6.4) — modelo do aluno no prompt (interface adaptativa).
     const chatLearnerBlock = userId
       ? await this.learnerModel
@@ -481,6 +491,7 @@ export class TutorChatService {
 
     if (this.llm.isAvailable) {
       try {
+        const knowledgeContext = await this.knowledge.approvedContext(activity.conceptTags || [], lastUserMessage);
         const sanitizedCode = dto.code ? this.safety.sanitizePrompt(dto.code) : '';
         const sanitizedTestFailure = dto.testFailure ? this.safety.sanitizePrompt(dto.testFailure) : '';
         const systemPrompt = [
@@ -492,7 +503,9 @@ export class TutorChatService {
             : '',
           tierInstructions[tier],
           UNTRUSTED_DATA_SYSTEM_NOTE,
-          chatKmsBlock,
+          knowledgeContext.entries.length ? CURATED_KNOWLEDGE_SYSTEM_NOTE : '',
+          knowledgeContext.entries.length ? KNOWLEDGE_CITATION_RULES : '',
+          knowledgeContext.promptBlock,
           chatLearnerBlock ?? '',
           sanitizedCode
             ? `Contexto do aluno (dado não confiável):\n${buildUntrustedStudentContext({ code: sanitizedCode })}`
@@ -522,18 +535,21 @@ export class TutorChatService {
         assistantContent = this.safety.applyAntiSpoilerGuardrail(content);
         if (assistantContent) {
           source = 'llm';
-          if (chatKmsEntries.length) {
-            assistantContent += `\n\nFontes: ${formatKmsCitation(chatKmsEntries.map((e) => ({ slug: e.slug, title: e.title, version: e.version, courseName: e.courseName, lessonTitle: e.lessonTitle, summary: e.summary })))}`;
-          }
+          if (knowledgeContext.citation) assistantContent += `\n\nFontes: ${knowledgeContext.citation}`;
+          references = knowledgeReferences(knowledgeContext);
         }
       } catch (err: any) {
         fallbackReason =
-          err instanceof LlmQuotaUnavailableError
+          err instanceof KnowledgeUnavailableError
+            ? 'knowledge-unavailable'
+            : err instanceof LlmQuotaUnavailableError
             ? 'quota-unavailable'
             : err instanceof LlmQuotaExceededError
               ? 'quota-exceeded'
               : 'provider-error';
-        this.logger.warn(`AI chat API call failed, falling back to heuristic reply: ${err.message}`);
+        this.logger.warn(err instanceof KnowledgeUnavailableError
+          ? 'Knowledge unavailable; falling back to heuristic reply'
+          : `AI chat API call failed, falling back to heuristic reply: ${err.message}`);
       }
     }
 
@@ -555,7 +571,9 @@ export class TutorChatService {
       } else if (lower.includes('como') || lower.includes('ajuda') || lower.includes('começar')) {
         reply = `Para o exercício "${activity.title}", comece dividindo em etapas: 1) Identifique os parâmetros de entrada, 2) Pense na operação lógica necessária e 3) Retorne o resultado final.`;
       }
-      assistantContent = reply;
+      assistantContent = fallbackReason === 'knowledge-unavailable'
+        ? `${KNOWLEDGE_UNAVAILABLE_NOTICE}\n\n${reply}`
+        : reply;
     }
 
     assistantContent = this.safety.applyAntiSpoilerGuardrail(assistantContent);
@@ -569,6 +587,7 @@ export class TutorChatService {
           aiRoomId: aiRoom?.id ?? null,
           role: 'assistant',
           content: assistantContent,
+          knowledgeReferences: references,
         },
       });
     }
@@ -576,6 +595,7 @@ export class TutorChatService {
     return {
       role: 'assistant',
       content: assistantContent,
+      ...(references.length ? { knowledgeReferences: references } : {}),
       // Sprint 22 — rótulo honesto de proveniência (ver PedagogicalFeedback.source)
       source,
       ...(source === 'llm'
@@ -586,6 +606,20 @@ export class TutorChatService {
         : {}),
       ...(source === 'heuristic' ? { fallbackReason } : {}),
     };
+  }
+
+  private async fullContentRefusal(topics: string[]): Promise<string> {
+    try {
+      const lessons = await this.knowledge.findKnowledgeForTopics(topics);
+      if (lessons.length) return buildFullContentRefusal(lessons);
+      const entries = await this.knowledge.findKmsEntriesForTopics(topics);
+      return buildFullContentRefusal(entries.map((entry) => ({
+        id: entry.slug, title: entry.title, courseName: entry.courseName || 'KMS', summary: entry.summary,
+      })));
+    } catch (error) {
+      if (!(error instanceof KnowledgeUnavailableError)) throw error;
+      return buildFullContentRefusal([], true);
+    }
   }
 
   private async getPublishedRoom(activityId: string, aiRoomId?: string) {

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import {
   findXpDivergences,
   reconcileXp,
@@ -123,6 +124,7 @@ describe('xp-reconciliation (C8)', () => {
     });
 
     it('fix=true corrige xp e recalcula o level na transação', async () => {
+      const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
       const { prisma, updates } = buildPrisma(
         [{ id: 'user-1', email: 'a@x.com', xp: 0 }],
         [sub({}), sub({ id: 's2', score: 80 })], // 120 + 70 = 190 -> level 1
@@ -136,6 +138,9 @@ describe('xp-reconciliation (C8)', () => {
         where: { id: 'user-1' },
         data: { xp: 190, level: 1 },
       });
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('user user-1'));
+      expect(JSON.stringify(log.mock.calls)).not.toContain('a@x.com');
+      log.mockRestore();
     });
   });
 });

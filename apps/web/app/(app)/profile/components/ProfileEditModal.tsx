@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 
 import React, { useEffect, useState } from 'react';
 import { UserProfile } from '../types';
@@ -327,9 +328,11 @@ export function ProfileEditModal({ isOpen, profile, onClose, onSave }: ProfileEd
                     }}
                   >
                     {avatarUrl && isSafeProfileUrl(avatarUrl) ? (
-                      <img
+                      <Image
                         src={avatarUrl.trim()}
                         alt="Preview"
+                        fill
+                        unoptimized
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     ) : (
@@ -394,9 +397,12 @@ export function ProfileEditModal({ isOpen, profile, onClose, onSave }: ProfileEd
                           transition: 'all 0.2s'
                         }}
                       >
-                        <img
+                        <Image
                           src={preset.avatarUrl}
                           alt={preset.name}
+                          width={42}
+                          height={42}
+                          unoptimized
                           style={{
                             width: '42px',
                             height: '42px',

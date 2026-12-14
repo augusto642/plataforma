@@ -43,7 +43,7 @@ export interface JobMarketDocument {
 
 export interface JobMarketSourceProvider {
   readonly id: string;
-  isConfigured(): boolean;
+  isConfigured(): boolean | Promise<boolean>;
   searchDocuments(query: MarketQuery): Promise<JobMarketDocument[]>;
 }
 
@@ -55,6 +55,9 @@ export interface VideoSignal {
   publishedAt: string;
   viewCount?: number;
   url: string;
+  duration?: string;
+  license?: string;
+  captionAvailable?: boolean;
 }
 export interface ChannelSignal {
   channelId: string;
@@ -66,6 +69,15 @@ export interface VideoResearchProvider {
   readonly id: string;
   searchVideos(q: string, opts?: { maxResults?: number; language?: 'pt' }): Promise<VideoSignal[]>;
   getChannel(channelId: string): Promise<ChannelSignal | null>;
+  inspectVideo?(url: string): Promise<VideoInspection>;
+}
+
+export interface VideoInspection {
+  video: VideoSignal;
+  descriptionAvailable: boolean;
+  tags: string[];
+  embeddable: boolean | null;
+  note: string;
 }
 
 export interface RepoSignal {
@@ -75,8 +87,27 @@ export interface RepoSignal {
   url: string;
   language?: string;
   updatedAt: string;
+  topics?: string[];
+  license?: { spdxId: string; name: string };
+  archived?: boolean;
+  defaultBranch?: string;
 }
 export interface RepoResearchProvider {
   readonly id: string;
   searchRepos(q: string, opts?: { language?: 'python'; minStars?: number }): Promise<RepoSignal[]>;
+  inspectRepository?(url: string, opts?: { inspectManifest?: boolean }): Promise<RepoInspection>;
+}
+
+export interface RepoInspection {
+  fullName: string;
+  url: string;
+  description: string | null;
+  license: string | null;
+  archived: boolean;
+  defaultBranch: string;
+  commit: string;
+  languages: Array<{ name: string; bytes: number }>;
+  rootEntries: Array<{ name: string; type: 'file' | 'dir' | 'other' }>;
+  rootEntriesTruncated: boolean;
+  manifest?: { path: string; recognizedDependencies: string[] };
 }

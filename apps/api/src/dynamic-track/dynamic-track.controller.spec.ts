@@ -11,7 +11,7 @@ function buildController() {
     reenqueueAdmin: jest.fn(),
   };
   return {
-    controller: new DynamicTrackController(service as never, {} as never),
+    controller: new DynamicTrackController(service as never, {} as never, {} as never, {} as never),
     service,
   };
 }
@@ -21,11 +21,17 @@ const user = { sub: 'user-1', email: 'a@b.c', role: 'student' } as never;
 describe('DynamicTrackController', () => {
   it('scopes goals and private evidence to the authenticated user', async () => {
     const evidence = { goals: jest.fn(), portfolio: jest.fn() };
-    const controller = new DynamicTrackController({} as never, evidence as never);
+    const recommendations = { forUser: jest.fn() };
+    const plan = { forUser: jest.fn() };
+    const controller = new DynamicTrackController({} as never, evidence as never, recommendations as never, plan as never);
     controller.getSkillGoals(user);
     controller.getEvidence(user);
+    controller.getRecommendations(user);
+    controller.getPlan(user);
     expect(evidence.goals).toHaveBeenCalledWith('user-1');
     expect(evidence.portfolio).toHaveBeenCalledWith('user-1');
+    expect(recommendations.forUser).toHaveBeenCalledWith('user-1');
+    expect(plan.forUser).toHaveBeenCalledWith('user-1', undefined);
   });
 
   it('GET /me devolve a investigação do aluno logado', async () => {

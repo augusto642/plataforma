@@ -1,7 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { KnowledgeService, type KnowledgeEntryView } from '../knowledge/knowledge.service';
+import { EMPTY_KNOWLEDGE_CONTEXT, KnowledgeService, type KnowledgeEntryView } from '../knowledge/knowledge.service';
 import { ResearchService } from '../knowledge/research/research.service';
+
+export const KNOWLEDGE_UNAVAILABLE_NOTICE =
+  'A base de conhecimento estava indisponível quando esta orientação foi gerada por uma heurística, sem modelo de IA.';
 
 /**
  * M12 — Encaixe da tutora com a base de conhecimento (extraído do
@@ -24,15 +27,19 @@ export class TutorKnowledgeService {
    * Base vazia => [] => comportamento Sprint 22 inalterado (regressão zero).
    * Com lição aprovada, o resumo + citação entram no prompt antes do fallback.
    */
-  async findKnowledgeForTopics(topics: string[]) {
-    if (!this.knowledge || !topics.length) return [];
-    return this.knowledge.findByTopics(topics, { limit: 3 });
+  async findKnowledgeForTopics(topics: string[], query = '') {
+    if (!this.knowledge || (!topics.length && !query.trim())) return [];
+    return this.knowledge.findByTopics(topics, { limit: 3, ...(query.trim() ? { query } : {}) });
   }
 
   /** KMS (§13.5): passo novo após o §6.1 — só versões active de entradas active. */
-  async findKmsEntriesForTopics(topics: string[]): Promise<KnowledgeEntryView[]> {
-    if (!this.knowledge || !topics.length) return [];
-    return this.knowledge.findEntriesByTopics(topics, { limit: 3 });
+  async findKmsEntriesForTopics(topics: string[], query = ''): Promise<KnowledgeEntryView[]> {
+    if (!this.knowledge || (!topics.length && !query.trim())) return [];
+    return this.knowledge.findEntriesByTopics(topics, { limit: 3, ...(query.trim() ? { query } : {}) });
+  }
+
+  approvedContext(topics: string[], query = '') {
+    return this.knowledge?.approvedContext(topics, query) ?? Promise.resolve(EMPTY_KNOWLEDGE_CONTEXT);
   }
 
   /**

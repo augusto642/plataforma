@@ -16,11 +16,12 @@ WORKDIR /pkg
 # do Piston precisa carregar a licenca LGPL-3.0 e a atribuicao
 # junto do pacote (Correcao 23.1, D2).
 COPY metadata.json environment run build.sh LICENSE.md NOTICE.md ./
-RUN chmod +x build.sh run && ./build.sh
+RUN sed -i 's/\r$//' build.sh run environment \
+    && chmod +x build.sh run && ./build.sh
 
 FROM debian:bookworm-slim
 WORKDIR /payload
 COPY --from=build /pkg/ ./
 COPY provision.sh /provision.sh
-RUN chmod +x /provision.sh /payload/run
+RUN sed -i 's/\r$//' /provision.sh && chmod +x /provision.sh /payload/run
 ENTRYPOINT ["/provision.sh"]

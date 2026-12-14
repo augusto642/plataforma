@@ -1,0 +1,37 @@
+{
+  "id": "nexus-python-zero/v1/repeticoes",
+  "courseSlug": "logica-python-do-zero",
+  "courseName": "Nexus Code — Python do zero (conteúdo autoral)",
+  "lessonTitle": "Laços, listas e acumuladores",
+  "summary": "Uma lista guarda uma sequência de valores e for percorre seus elementos. Um acumulador é inicializado antes do laço e atualizado dentro dele; reinicializá-lo a cada iteração descarta o trabalho anterior. Para selecionar elementos sem alterar a entrada, construa uma lista nova e acrescente apenas os que satisfazem a condição. Considere lista vazia, valores repetidos e ausência de elementos elegíveis. Rastreie uma iteração de cada vez com uma tabela de valores.",
+  "topics": [
+    "loops",
+    "listas",
+    "condicionais"
+  ],
+  "prerequisites": [
+    "funcoes",
+    "condicionais"
+  ],
+  "keyExamples": [
+    "total = 0\nfor valor in valores:\n    total += valor",
+    "selecionados = []\nfor item in itens:\n    if item > 10:\n        selecionados.append(item)"
+  ],
+  "difficulty": "beginner",
+  "reviewStatus": "approved",
+  "extractedAt": "2026-12-09T00:00:00.000Z",
+  "extractorVersion": "nexus-original@1",
+  "source": {
+    "type": "original",
+    "author": "Nexus Code — autoria assistida por IA",
+    "documentId": "nexus-python-zero:v1:repeticoes",
+    "courseName": "Nexus Code — Python do zero",
+    "lessonTitle": "Laços, listas e acumuladores"
+  },
+  "review": {
+    "method": "automated-technical-with-operator-authorization",
+    "humanPedagogicalReview": false,
+    "approvedBy": "bf91186c-1b9b-4208-8adc-14df123226b2",
+    "approvedAt": "2026-12-09T15:26:38.873Z"
+  }
+}

@@ -99,6 +99,7 @@ model User {
   adultEligibilityAcceptedAt DateTime? @map("adult_eligibility_accepted_at")
   adultEligibilityVersion   String?    @map("adult_eligibility_version") @db.VarChar(32)
   createdAt           DateTime   @default(now()) @map("created_at")
+  approvedPipelineRevisions ContentPipelineRevision[] @relation("PipelineApprovals")
   updatedAt           DateTime   @updatedAt @map("updated_at")
 
   companion              UserCompanion?
@@ -253,6 +254,7 @@ model AiChatMessage {
   aiRoomId   String?  @map("ai_room_id") @db.Uuid
   role       String
   content    String
+  knowledgeReferences Json @default("[]") @map("knowledge_references")
   createdAt  DateTime @default(now()) @map("created_at")
 
   user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -354,9 +356,38 @@ model Course {
   instructor  User         @relation("InstructedCourses", fields: [instructorId], references: [id], onDelete: Restrict)
   enrollments Enrollment[]
   activities  Activity[]
+  trackCourses CatalogTrackCourse[]
+  pipelineRevision ContentPipelineRevision?
 
   @@index([instructorId])
   @@map("courses")
+}
+
+model CatalogTrack {
+  id          String               @id @default(uuid()) @db.Uuid
+  slug        String               @unique @db.VarChar(100)
+  title       String               @db.VarChar(200)
+  description String               @default("") @db.VarChar(2000)
+  published   Boolean              @default(false)
+  version     Int                  @default(1)
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+  courses     CatalogTrackCourse[]
+
+  @@map("catalog_tracks")
+}
+
+model CatalogTrackCourse {
+  trackId  String       @map("track_id") @db.Uuid
+  courseId String       @map("course_id") @db.Uuid
+  position Int
+  level    String?      @db.VarChar(16)
+  track    CatalogTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  course   Course       @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@id([trackId, courseId])
+  @@unique([trackId, position])
+  @@map("catalog_track_courses")
 }
 
 model Enrollment {
@@ -416,6 +447,7 @@ model Activity {
   hintUsages   ActivityHintUsage[]
   reviewStates ActivityReviewState[]
   drafts       ActivityDraft[]
+  jobLearningFeedback JobLearningFeedback[]
 
   @@unique([courseId, slug])
   @@index([courseId, order])
@@ -790,6 +822,14 @@ model PlanInterestLead {
 // (apps/api/prisma/migrations/20261024210000_knowledge_base/migration.sql).
 // NÃO rodar `prisma migrate deploy` em produção sem ordem explícita do
 // Augusto. Até lá, a tutora usa o adaptador de arquivo (KNOWLEDGE_STORE=file).
+model KnowledgeIntegrationSecret {
+  name       String   @id
+  ciphertext String
+  updatedAt  DateTime @default(now()) @map("updated_at")
+
+  @@map("knowledge_integration_secrets")
+}
+
 model KnowledgeSource {
   id        String            @id @default(uuid()) @db.Uuid
   slug      String            @unique
@@ -802,11 +842,72 @@ model KnowledgeSource {
   @@map("knowledge_sources")
 }
 
+model PipelineDailyBudget {
+  day          DateTime                  @id @db.Date
+  used         Int                       @default(0)
+  reservations PipelineCallReservation[]
+
+  @@map("pipeline_daily_budgets")
+}
+
+model PipelineCallReservation {
+  id         String              @id @default(uuid()) @db.Uuid
+  day        DateTime            @db.Date
+  purpose    String              @db.VarChar(64)
+  provider   String              @db.VarChar(64)
+  model      String              @db.VarChar(120)
+  outcome    String              @default("reserved") @db.VarChar(16)
+  createdAt  DateTime            @default(now()) @map("created_at")
+  finishedAt DateTime?           @map("finished_at")
+  budget     PipelineDailyBudget @relation(fields: [day], references: [day], onDelete: Restrict)
+
+  @@index([day, purpose])
+  @@map("pipeline_call_reservations")
+}
+
+model ContentPipelineTrack {
+  slug      String                   @id @db.VarChar(100)
+  goal      String                   @db.VarChar(500)
+  plan      Json
+  createdAt DateTime                 @default(now()) @map("created_at")
+  revisions ContentPipelineRevision[]
+
+  @@map("content_pipeline_tracks")
+}
+
+model ContentPipelineRevision {
+  id               String               @id @default(uuid()) @db.Uuid
+  trackSlug        String               @map("track_slug") @db.VarChar(100)
+  stageSlug        String               @map("stage_slug") @db.VarChar(100)
+  version          Int
+  position         Int
+  title            String               @db.VarChar(200)
+  status           String               @default("planned") @db.VarChar(16)
+  payload          Json
+  report           Json
+  contentHash      String?              @map("content_hash") @db.VarChar(64)
+  error            String?              @db.Text
+  courseId         String?              @unique @map("course_id") @db.Uuid
+  approvedBy       String?              @map("approved_by") @db.Uuid
+  publishedAt      DateTime?            @map("published_at")
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+  track            ContentPipelineTrack @relation(fields: [trackSlug], references: [slug], onDelete: Restrict)
+  course           Course?              @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  approvedUser     User?                @relation("PipelineApprovals", fields: [approvedBy], references: [id], onDelete: Restrict)
+
+  @@unique([trackSlug, stageSlug, version])
+  @@index([trackSlug, position, version])
+  @@map("content_pipeline_revisions")
+}
+
 model KnowledgeLesson {
   id               String          @id @default(uuid()) @db.Uuid
   stableId         String          @unique @map("stable_id")
   sourceId         String          @map("source_id") @db.Uuid
-  driveFileId      String          @unique @map("drive_file_id")
+  driveFileId      String?         @unique @map("drive_file_id")
+  sourceReference  String?         @map("source_reference")
+  provenance       Json?
   title            String
   summary          String          @db.Text
   topics           String[]
@@ -850,6 +951,7 @@ model KnowledgeEntry {
   supersededByEntry String?                 @map("superseded_by_entry")
   supersededAt      DateTime?               @map("superseded_at")
   supersedeReason   String?                 @map("supersede_reason") @db.Text
+  archiveReason     String?                 @map("archive_reason") @db.Text
   versions          KnowledgeEntryVersion[]
 
   @@map("knowledge_entries")
@@ -861,6 +963,12 @@ model KnowledgeEntryVersion {
   version         Int
   status          String         @default("draft") @db.VarChar(16)
   summary         String         @db.Text
+  contentMarkdown String?        @map("content_markdown") @db.Text
+  baseVersion     Int?           @map("base_version")
+  linkedSlugs     String[]       @default([]) @map("linked_slugs")
+  relations       Json           @default("[]")
+  provenance      Json           @default("{}")
+  reviewNote      String?        @map("review_note") @db.Text
   keyExamples     String[]       @map("key_examples")
   contributions   Json
   marketContext   Json?          @map("market_context")
@@ -1262,6 +1370,7 @@ model JobPosting {
 
   company       Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
   introductions TalentIntroduction[]
+  learningFeedback JobLearningFeedback[]
 
   @@index([level, expiresAt])
   @@index([companyId])
@@ -1581,6 +1690,32 @@ model AiTutorFeedback {
   @@index([createdAt])
   @@index([activityId, createdAt])
   @@map("ai_tutor_feedback")
+}
+
+model KnowledgeFeedback {
+  id        String   @id @default(uuid()) @db.Uuid
+  kind      String   @db.VarChar(24)
+  helpful   Boolean
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([kind, createdAt])
+  @@index([createdAt])
+  @@map("knowledge_feedback")
+}
+
+model JobLearningFeedback {
+  id         String     @id @default(uuid()) @db.Uuid
+  jobId      String     @map("job_id") @db.Uuid
+  activityId String     @map("activity_id") @db.Uuid
+  skill      String     @db.Text
+  helpful    Boolean
+  createdAt  DateTime   @default(now()) @map("created_at")
+  job        JobPosting @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  activity   Activity   @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([jobId, activityId, createdAt])
+  @@map("job_learning_feedback")
 }
 
 model AiOperatorAuditEvent {

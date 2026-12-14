@@ -18,6 +18,9 @@ import { OrganizationsService } from '../organizations/organizations.service';
 
 function makePrisma(overrides: Record<string, any> = {}) {
   const base: Record<string, any> = {
+    $transaction: jest.fn(async (fn) => fn(base)),
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    adminAuditEvent: { create: jest.fn() },
     user: { findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn() },
     submission: { findMany: jest.fn() },
     talentProfile: {
@@ -95,6 +98,18 @@ describe('parseResearchJobs (regras de idade/expiração)', () => {
 });
 
 describe('JobPostingService.extractFromApprovedResearch', () => {
+  it('preserva o link da fonte informado na criação de vagas', async () => {
+    const prisma = makePrisma();
+    prisma.jobPosting.create.mockResolvedValue({ id: 'job-1' });
+    const service = new JobPostingService(prisma as unknown as PrismaService);
+    await service.createAggregated({
+      title: 'Dev', skills: ['react'], level: 'junior', externalUrl: 'https://example.org/vaga',
+    });
+    expect(prisma.jobPosting.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ externalUrl: 'https://example.org/vaga' }),
+    }));
+  });
+
   it('recusa pesquisa draft (fail-closed) e publica a aprovada sem duplicar', async () => {
     const prisma = makePrisma();
     const service = new JobPostingService(prisma as unknown as PrismaService);

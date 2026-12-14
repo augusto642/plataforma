@@ -21,12 +21,14 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { LlmClient } from '../ai/llm-client';
+import { UNTRUSTED_EVALUATION_NOTE, wrapUntrustedForEvaluation } from '../ai/prompt-guard';
 import { resolveKnowledgeContentDir } from './knowledge.service';
 
 export interface LessonSummaryInput {
   transcript: string;
   fileName: string;
   courseName: string;
+  allowedTopics?: string[];
 }
 
 export interface LessonSummary {
@@ -59,20 +61,34 @@ export class KnowledgeSummarizeService {
     if (!input.transcript || !input.transcript.trim()) {
       throw new Error('sumarização exige transcrição não vazia (insumo transitório do extrator)');
     }
+    if (Buffer.byteLength(input.transcript, 'utf8') > 128 * 1024) {
+      throw new Error('sumarização: material excede o limite de 128 KiB; divida a fonte antes de processar');
+    }
+    if (input.allowedTopics !== undefined && (!Array.isArray(input.allowedTopics) ||
+      input.allowedTopics.length === 0 || input.allowedTopics.length > 500 ||
+      input.allowedTopics.some((tag) => typeof tag !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(tag)))) {
+      throw new Error('sumarização: universo de tópicos inválido');
+    }
     const prompt = [
       'Você resume aulas de programação em linguagem própria, sem reproduzir o conteúdo original.',
-      `Curso: ${input.courseName}. Aula: ${input.fileName}.`,
       'Regras absolutas:',
       '- summary: resumo condensado em linguagem própria, MÁXIMO 1200 caracteres, nunca transcrição nem falas do instrutor;',
       '- topics: até 8 tópicos conceituais (ids curtos, ex.: funcoes, listas);',
       '- prerequisites: tópicos prévios necessários (podem ser vazios);',
       '- keyExamples: até 2 exemplos ANÁLOGOS autorados (nunca código copiado da aula);',
       '- difficulty: beginner | intermediate | advanced.',
+      ...(input.allowedTopics ? [`Para topics e prerequisites use exclusivamente estes identificadores: ${input.allowedTopics.join(', ')}.`] : []),
       'Responda SOMENTE JSON com as chaves: summary, topics, prerequisites, keyExamples, difficulty.',
-      `Transcrição (insumo transitório, não reproduzir):\n${input.transcript}`,
     ].join('\n');
     const content = await this.llm.complete({
-      messages: [{ role: 'user', content: prompt }],
+      messages: [
+        { role: 'system', content: `${prompt}\n${UNTRUSTED_EVALUATION_NOTE}` },
+        { role: 'user', content: [
+          wrapUntrustedForEvaluation('CURSO', input.courseName, 1024),
+          wrapUntrustedForEvaluation('FONTE', input.fileName, 1024),
+          wrapUntrustedForEvaluation('MATERIAL TRANSITÓRIO', input.transcript, 128 * 1024),
+        ].join('\n') },
+      ],
       jsonMode: true,
       purpose: 'knowledge-pipeline',
     });

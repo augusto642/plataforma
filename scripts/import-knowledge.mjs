@@ -74,6 +74,55 @@ export function changelogPayloadsEqual(existing, payload) {
   return hashJson(changelogPayloadOf(existing)) === hashJson(changelogPayloadOf(payload));
 }
 
+export function kmsVersionPayloadOf(version) {
+  return {
+    version: version.version,
+    status: version.status,
+    summary: version.summary,
+    contentMarkdown: version.contentMarkdown ?? null,
+    baseVersion: version.baseVersion ?? null,
+    linkedSlugs: version.linkedSlugs || [],
+    relations: version.relations || [],
+    reviewNote: version.reviewNote ?? null,
+    provenance: version.provenance || {},
+    keyExamples: version.keyExamples || [],
+    contributions: version.contributions || [],
+    marketContext: version.marketContext || [],
+    supersededBy: version.supersededBy ?? null,
+    supersededAt: version.supersededAt ? new Date(version.supersededAt) : null,
+    supersedeReason: version.supersedeReason || null,
+    createdAt: version.createdAt ? new Date(version.createdAt) : new Date(),
+  };
+}
+
+export function kmsVersionPayloadsEqual(existing, payload) {
+  const existingPayload = {
+    version: existing.version,
+    status: existing.status,
+    summary: existing.summary,
+    contentMarkdown: existing.contentMarkdown ?? null,
+    baseVersion: existing.baseVersion ?? null,
+    linkedSlugs: existing.linkedSlugs || [],
+    relations: existing.relations || [],
+    reviewNote: existing.reviewNote ?? null,
+    provenance: existing.provenance || {},
+    keyExamples: existing.keyExamples || [],
+    contributions: existing.contributions || [],
+    marketContext: existing.marketContext || [],
+    supersededBy: existing.supersededBy ?? null,
+    supersededAt: existing.supersededAt ?? null,
+    supersedeReason: existing.supersedeReason || null,
+    createdAt: existing.createdAt,
+  };
+  return hashJson({ ...payload, createdAt: existing.createdAt }) === hashJson(existingPayload);
+}
+
+export function assertKmsEntryUpdateAllowed(slug, store = process.env.KNOWLEDGE_STORE) {
+  if (store === 'db') {
+    throw new Error(`entrada KMS ${slug} diverge do banco, que é a fonte configurada; importação recusada para evitar sobrescrita`);
+  }
+}
+
 function walkLessons(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -190,7 +239,9 @@ if (isMain) {
           });
           const existing = await tx.knowledgeLesson.findUnique({ where: { stableId: lesson.id } });
           const payload = {
-            sourceId: source.id, driveFileId: lesson.driveFileId, title: lesson.lessonTitle,
+            sourceId: source.id, driveFileId: lesson.driveFileId ?? null, title: lesson.lessonTitle,
+            sourceReference: lesson.source?.documentId ?? null,
+            provenance: { source: lesson.source ?? {}, review: lesson.review ?? null },
             summary: lesson.summary, topics: lesson.topics, prerequisites: lesson.prerequisites || [],
             difficulty: lesson.difficulty, reviewStatus: lesson.reviewStatus,
             extractedAt: new Date(lesson.extractedAt), extractorVersion: lesson.extractorVersion,
@@ -198,7 +249,7 @@ if (isMain) {
           if (!existing) {
             await tx.knowledgeLesson.create({ data: { stableId: lesson.id, ...payload } });
             report.inserted++;
-          } else if (hashJson(payload) !== hashJson({ sourceId: existing.sourceId, driveFileId: existing.driveFileId, title: existing.title, summary: existing.summary, topics: existing.topics, prerequisites: existing.prerequisites, difficulty: existing.difficulty, reviewStatus: existing.reviewStatus, extractedAt: existing.extractedAt, extractorVersion: existing.extractorVersion })) {
+          } else if (hashJson(payload) !== hashJson({ sourceId: existing.sourceId, driveFileId: existing.driveFileId, sourceReference: existing.sourceReference, provenance: existing.provenance, title: existing.title, summary: existing.summary, topics: existing.topics, prerequisites: existing.prerequisites, difficulty: existing.difficulty, reviewStatus: existing.reviewStatus, extractedAt: existing.extractedAt, extractorVersion: existing.extractorVersion })) {
             await tx.knowledgeLesson.update({ where: { stableId: lesson.id }, data: payload });
             report.updated++;
           } else report.unchanged++;
@@ -222,21 +273,17 @@ if (isMain) {
             dbEntry = await tx.knowledgeEntry.create({ data: { slug: entry.slug, ...entryPayload } });
             report.inserted++;
           } else if (hashJson(entryPayload) !== hashJson({ title: dbEntry.title, topicIds: dbEntry.topicIds, status: dbEntry.status, currentVersion: dbEntry.currentVersion, supersededByEntry: dbEntry.supersededByEntry, supersededAt: dbEntry.supersededAt, supersedeReason: dbEntry.supersedeReason })) {
+            assertKmsEntryUpdateAllowed(entry.slug);
             await tx.knowledgeEntry.update({ where: { slug: entry.slug }, data: entryPayload });
             report.updated++;
           } else report.unchanged++;
           for (const v of entry.versions || []) {
-            const vPayload = {
-              version: v.version, status: v.status, summary: v.summary, keyExamples: v.keyExamples || [],
-              contributions: v.contributions || [], marketContext: v.marketContext || [],
-              supersededBy: v.supersededBy ?? null, supersededAt: v.supersededAt ? new Date(v.supersededAt) : null,
-              supersedeReason: v.supersedeReason || null, createdAt: v.createdAt ? new Date(v.createdAt) : new Date(),
-            };
+            const vPayload = kmsVersionPayloadOf(v);
             const existingV = await tx.knowledgeEntryVersion.findUnique({ where: { entryId_version: { entryId: dbEntry.id, version: v.version } } });
             if (!existingV) {
               await tx.knowledgeEntryVersion.create({ data: { entryId: dbEntry.id, ...vPayload } });
               report.inserted++;
-            } else if (hashJson({ ...vPayload, createdAt: existingV.createdAt }) !== hashJson({ version: existingV.version, status: existingV.status, summary: existingV.summary, keyExamples: existingV.keyExamples, contributions: existingV.contributions, marketContext: existingV.marketContext, supersededBy: existingV.supersededBy, supersededAt: existingV.supersededAt, supersedeReason: existingV.supersedeReason, createdAt: existingV.createdAt })) {
+            } else if (!kmsVersionPayloadsEqual(existingV, vPayload)) {
               // Versão é imutável: divergência nunca é sobrescrita — falha explícita, transação desfaz o lote.
               throw new Error(`versão imutável divergente: entrada ${entry.slug} v${v.version} difere do banco; nunca sobrescrita — corrija o arquivo ou o banco manualmente`);
             } else report.unchanged++;

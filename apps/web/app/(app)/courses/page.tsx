@@ -57,7 +57,7 @@ function CoursesCatalogPage({
     error: catalogQueryError,
     refetch: refetchCatalog,
   } = usePublicCatalogQuery();
-  const { data: progressRaw } = useMyProgressQuery(Boolean(user));
+  const { data: progressRaw } = useMyProgressQuery(user?.id);
 
   const allCourses = useMemo(() => {
     if (!Array.isArray(catalogRaw)) return [];

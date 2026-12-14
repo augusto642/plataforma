@@ -13,8 +13,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { validateKnowledge, forbiddenFieldsDeep } from '../../scripts/validate-knowledge.mjs';
-import { reconcile, fingerprint } from '../../scripts/drive-rescan.mjs';
+import { reconcile, fingerprint, incrementalDriveQuery, advanceWatermark } from '../../scripts/drive-rescan.mjs';
 import { resolveCourse } from '../../scripts/course-map.mjs';
 import { generateTrack } from '../../scripts/knowledge-generate-track.mjs';
 import { extractOne } from '../../scripts/knowledge-extract.mjs';
@@ -67,6 +69,11 @@ test('gate 1: driveFileId duplicado e extracted sem lição reprovam', () => {
   assert.ok(failures.some((f) => f.includes('inexistente')));
 });
 
+test('gate 1: aceita registro alterado aguardando nova extração com referência à lição anterior', () => {
+  const content = fixtureTree({ lesson: goodLesson, registryRecords: [{ driveFileId: 'file-1', status: 'changed', lessonId: goodLesson.id }] });
+  assert.deepEqual(validateKnowledge(content).failures, []);
+});
+
 test('gate 3: research sem sourcesUnavailable e skill sem sampleSize reprova', () => {
   const content = fixtureTree({ research: { id: 'r', status: 'draft', market: { skills: [{ skill: 'pandas' }] } } });
   const { failures } = validateKnowledge(content);
@@ -79,6 +86,29 @@ test('gate 5: courseSlug fora do mapa reprova; fixture válido aprova', () => {
   assert.ok(validateKnowledge(bad).failures.some((f) => f.includes('course-map')));
   const good = fixtureTree({ lesson: goodLesson });
   assert.deepEqual(validateKnowledge(good).failures, []);
+});
+
+test('checklist editorial: lição aprovada alerta sobre licença e revisão humana ausentes', () => {
+  const content = fixtureTree({ lesson: { ...goodLesson, reviewStatus: 'approved' } });
+  const { failures, warnings } = validateKnowledge(content);
+  assert.deepEqual(failures, []);
+  assert.ok(warnings.some((warning) => warning.includes('source.license')));
+  assert.ok(warnings.some((warning) => warning.includes('revisão pedagógica humana')));
+});
+
+test('checklist editorial: aprovação humana e licença registradas removem alertas', () => {
+  const content = fixtureTree({
+    lesson: {
+      ...goodLesson,
+      reviewStatus: 'approved',
+      source: { ...goodLesson.source, license: 'Licença declarada pela curadoria' },
+      review: { humanPedagogicalReview: true, approvedBy: 'reviewer-1', approvedAt: '2026-10-24T00:00:00.000Z' },
+    },
+  });
+  const { failures, warnings } = validateKnowledge(content);
+  assert.deepEqual(failures, []);
+  assert.equal(warnings.some((warning) => warning.includes('procedência editorial pendente')), false);
+  assert.equal(warnings.some((warning) => warning.includes('revisão pedagógica humana')), false);
 });
 
 test('rescan: novo => pending, igual => ignorado, diferente => changed', () => {
@@ -96,6 +126,41 @@ test('rescan: novo => pending, igual => ignorado, diferente => changed', () => {
   const changed = r.registry.records.find((x) => x.driveFileId === 'old3');
   assert.equal(changed.status, 'changed');
   assert.equal(fingerprint({ md5Checksum: undefined, modifiedTime: 't', size: 5 }), 'meta:t:5');
+});
+
+test('rescan incremental não declara órfãos e reconsidera empates no watermark', () => {
+  const registry = { records: [
+    { driveFileId: 'old', status: 'extracted', md5Checksum: 'old', modifiedTime: '2026-01-01T00:00:00.000Z', sizeBytes: 10 },
+    { driveFileId: 'pending', status: 'pending', md5Checksum: 'old', modifiedTime: '2026-01-01T00:00:00.000Z', sizeBytes: 10 },
+  ] };
+  const result = reconcile(registry, [{ id: 'pending', name: 'b.pdf', md5Checksum: 'new', modifiedTime: '2026-01-02T00:00:00.000Z', size: '20' }], { completeListing: false });
+  assert.equal(result.report.orphans, null);
+  assert.equal(result.registry.records.find((row) => row.driveFileId === 'pending').status, 'pending');
+  assert.equal(result.registry.records.find((row) => row.driveFileId === 'pending').md5Checksum, 'new');
+  assert.match(incrementalDriveQuery('2026-01-02T00:00:00.000Z'), /modifiedTime >=/);
+  assert.throws(() => incrementalDriveQuery("2026-01-01' or true"), /inválida/);
+  assert.equal(advanceWatermark('2026-01-01T00:00:00Z', [{ modifiedTime: '2026-01-02T00:00:00.123456Z' }]), '2026-01-02T00:00:00.123Z');
+  assert.throws(() => advanceWatermark('2026-01-01T00:00:00Z', [{ modifiedTime: 'invalid' }]), /inválida/);
+});
+
+test('rescan não grava registro nem cursor com timestamp inválido', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rescan-test-'));
+  const statePath = join(root, 'state.json');
+  const registryPath = join(root, 'registry.json');
+  const fixturePath = join(root, 'fixture.json');
+  const state = JSON.stringify({ driveWatermark: '2026-01-01T00:00:00.000Z' });
+  const registry = JSON.stringify({ records: [] });
+  writeFileSync(statePath, state);
+  writeFileSync(registryPath, registry);
+  writeFileSync(fixturePath, JSON.stringify({ files: [{ id: 'a', name: 'a.pdf', modifiedTime: 'inválido' }] }));
+  const result = spawnSync(process.execPath, [
+    fileURLToPath(new URL('../drive-rescan.mjs', import.meta.url)),
+    '--state', statePath, '--registry', registryPath, '--fixture', fixturePath,
+  ], { encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /inválida/);
+  assert.equal(readFileSync(statePath, 'utf8'), state);
+  assert.equal(readFileSync(registryPath, 'utf8'), registry);
 });
 
 test('course-map: sem ancestral conhecido => python-outros + flag, nunca nome inventado', () => {

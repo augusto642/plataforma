@@ -512,7 +512,15 @@ export class CoursesService {
     if (userRole !== 'admin' && userId && course.instructorId !== userId) {
       throw new ForbiddenException('Apenas o instrutor responsável ou administradores podem excluir este curso');
     }
-    await this.prisma.course.delete({ where: { id } });
+    try {
+      await this.prisma.course.delete({ where: { id } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003'
+        && await this.prisma.catalogTrackCourse.count({ where: { courseId: id } }) > 0) {
+        throw new ConflictException('Este curso está vinculado a uma trilha. Remova-o das trilhas antes de excluí-lo.');
+      }
+      throw error;
+    }
 
     await this.cache.del(`courses:${id}`);
     await this.cache.del('courses:list');
@@ -829,7 +837,7 @@ export class CoursesService {
     page = 1,
     limit = LEADERBOARD_DEFAULT_LIMIT,
   ): Promise<LeaderboardEntry[]> {
-    const course = await this.findById(courseId);
+    await this.findById(courseId);
 
     if (userRole === 'student' && userId) {
       const enrollment = await this.prisma.enrollment.findUnique({

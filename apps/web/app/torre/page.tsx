@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { apiClient } from '../lib/apiClient';
@@ -64,7 +64,7 @@ export default function TorrePage() {
   const merchantRequest = useRef(0);
   const partyRequest = useRef(0);
 
-  const loadMerchant = async () => {
+  const loadMerchant = useCallback(async () => {
     const request = ++merchantRequest.current;
     setMerchantStatus('loading');
     try {
@@ -79,9 +79,9 @@ export default function TorrePage() {
     } catch {
       if (request === merchantRequest.current) setMerchantStatus('error');
     }
-  };
+  }, []);
 
-  const loadParty = async () => {
+  const loadParty = useCallback(async () => {
     const request = ++partyRequest.current;
     setPartyStatus('loading');
     try {
@@ -99,9 +99,9 @@ export default function TorrePage() {
     } catch {
       if (request === partyRequest.current) setPartyStatus('error');
     }
-  };
+  }, []);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     void loadMerchant();
     void loadParty();
     try {
@@ -131,11 +131,11 @@ export default function TorrePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [loadMerchant, loadParty]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handleRollDice = async () => {
     if (!progress || progress.movesLeftToday <= 0 || progress.pendingChallenge || rolling || syncError) return;

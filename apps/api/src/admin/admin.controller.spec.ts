@@ -141,7 +141,7 @@ describe('AdminController', () => {
       const kms = {
         listEntries: jest.fn().mockReturnValue([]),
         approveVersion: jest.fn().mockResolvedValue({ slug: 'funcoes', version: 2, approvedBy: 'admin-1', approvedAt: '2026-10-24T00:00:00.000Z', previousActive: 1, sync: 'pending-sync' }),
-        resolveReviewItem: jest.fn().mockReturnValue({ id: 'review-1', status: 'resolved', sync: 'pending-sync' }),
+        resolveReviewItem: jest.fn().mockReturnValue({ id: 'review-1', status: 'resolved', sync: 'applied' }),
       };
       const kmsController = new AdminController(service as AdminService, undefined, undefined, kms as unknown as KmsService);
       const approved = await kmsController.approveKmsVersion('funcoes', '2', { user: { sub: 'admin-1' } } as any);
@@ -149,9 +149,9 @@ describe('AdminController', () => {
       expect(approved.approvedBy).toBe('admin-1');
       expect(approved.sync).toBe('pending-sync');
       expect(kmsController.listKmsEntries()).toEqual([]);
-      const resolved = await kmsController.resolveKmsReviewItem('review-1', { action: 'dismiss', reason: 'duplicata' }, { user: { sub: 'admin-1' } } as any);
+      const resolved = await kmsController.resolveKmsReviewItem('review-1', { action: 'dismiss', reason: 'duplicata' }, { sub: 'admin-1' } as any);
       expect(kms.resolveReviewItem).toHaveBeenCalledWith('review-1', { action: 'dismiss', reason: 'duplicata' }, 'admin-1');
-      expect(resolved.sync).toBe('pending-sync');
+      expect(resolved.sync).toBe('applied');
     });
 
     it('approve sem admin autenticado falha (nunca aprova anônimo)', async () => {

@@ -1,5 +1,5 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { Plan, Prisma, Role, SubmissionStatus } from '@prisma/client';
+import { Logger, NotFoundException } from '@nestjs/common';
+import { Plan, Prisma, Role } from '@prisma/client';
 import { AdminService } from './admin.service';
 
 /**
@@ -145,6 +145,10 @@ describe('AdminService', () => {
   });
 
   describe('updateUserRole', () => {
+    it('impede remover o próprio acesso administrativo', async () => {
+      await expect(service.updateUserRole('admin-1', Role.student, 'admin-1')).rejects.toThrow('próprio acesso administrativo');
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
     it('updates role and invalidates cache', async () => {
       prisma.user.findUnique.mockResolvedValue({ id: 'u1', role: Role.student, email: 'u1@test.com' });
       prisma.user.update.mockResolvedValue({
@@ -247,6 +251,7 @@ describe('AdminService', () => {
 
   describe('createInstructor', () => {
     it('creates an instructor successfully', async () => {
+      const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.user.create.mockResolvedValue({
         id: 'inst-1',
@@ -267,6 +272,9 @@ describe('AdminService', () => {
       expect(result.id).toBe('inst-1');
       expect(result.role).toBe(Role.instructor);
       expect(prisma.user.create).toHaveBeenCalled();
+      expect(log).toHaveBeenCalledWith('Created instructor account: inst-1');
+      expect(JSON.stringify(log.mock.calls)).not.toContain('prof@nexus.edu');
+      log.mockRestore();
     });
 
     it('throws ConflictException if email is already taken', async () => {

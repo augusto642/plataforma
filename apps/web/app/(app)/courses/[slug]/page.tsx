@@ -502,6 +502,11 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
                               {activity.description}
                             </p>
                           )}
+                          {activity.lessonPayload?.activityKind === 'theory' && (
+                            <Link href={`/aula/${encodeURIComponent(activity.id)}`} className="mt-2 inline-block text-xs font-semibold text-[#c4b5fd] underline">
+                              Abrir aula
+                            </Link>
+                          )}
                         </div>
                         {activity.language && (
                           <span className="ml-auto shrink-0 text-[10px] font-mono uppercase bg-[#0C0F17] text-zinc-300 border border-[#1C2338] px-2 py-0.5 rounded">

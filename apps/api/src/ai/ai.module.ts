@@ -12,6 +12,7 @@ import { AiSpecializedRoomsService } from './ai-specialized-rooms.service';
 import { LineFeedbackService } from './line-feedback.service';
 import { LlmClient } from './llm-client';
 import { AiUsageService } from './llm/ai-usage.service';
+import { PipelineBudgetService } from './llm/pipeline-budget.service';
 
 import { SocraticCatService } from './socratic-cat.service';
 import { PromptSafetyService } from './prompt-safety.service';
@@ -35,6 +36,7 @@ import { RegistrationLevelService } from './registration-level.service';
     SocraticCatService,
     LlmClient,
     AiUsageService,
+    PipelineBudgetService,
     // M12 — serviços extraídos do AiService god service (a fachada
     // AiService os compõe; podem ser injetados diretamente).
     PromptSafetyService,
@@ -55,6 +57,7 @@ import { RegistrationLevelService } from './registration-level.service';
     SocraticCatService,
     LlmClient,
     AiUsageService,
+    PipelineBudgetService,
     PromptSafetyService,
     SocraticTierService,
     HeuristicTutorService,

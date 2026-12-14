@@ -35,15 +35,16 @@ export class JobsMarketProvider implements MarketResearchProvider {
     private readonly tavily: TavilyJobsProvider,
   ) {}
 
-  configuredSources() {
-    return { adzuna: this.adzuna.isConfigured(), tavily: this.tavily.isConfigured() };
+  async configuredSources() {
+    const [adzuna, tavily] = await Promise.all([this.adzuna.isConfigured(), this.tavily.isConfigured()]);
+    return { adzuna, tavily };
   }
 
   async diagnoseSources() {
     const sources: JobMarketSourceProvider[] = [this.adzuna, this.tavily];
     const results: Array<{ source: string; status: 'unconfigured' | 'ok' | 'empty' | 'failed'; reason?: string }> = [];
     for (const source of sources) {
-      if (!source.isConfigured()) {
+      if (!await source.isConfigured()) {
         results.push({ source: source.id, status: 'unconfigured' });
         continue;
       }
@@ -60,7 +61,8 @@ export class JobsMarketProvider implements MarketResearchProvider {
 
   async searchJobs(query: MarketQuery): Promise<JobMarketSignal[]> {
     const sources: JobMarketSourceProvider[] = [this.adzuna, this.tavily];
-    const configuredSources = sources.filter((source) => source.isConfigured());
+    const enabled = await Promise.all(sources.map((source) => source.isConfigured()));
+    const configuredSources = sources.filter((_, index) => enabled[index]);
     if (configuredSources.length === 0) {
       throw new ProviderUnavailable(
         this.id,

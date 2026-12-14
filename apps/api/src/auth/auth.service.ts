@@ -276,9 +276,9 @@ export class AuthService {
           challengeId: dto.challengeId?.trim() || null,
           assessmentSource,
         })
-        .catch((err: Error) => {
+        .catch(() => {
           this.logger.error(
-            `Failed to create track investigation for ${user.email}: ${err.message}. The account is created; re-enqueue via /dynamic-track/admin.`,
+            `Failed to create track investigation for user ${user.id}. The account is created; re-enqueue via /dynamic-track/admin.`,
           );
         });
       return this.issueTokensForUser(user);
@@ -431,10 +431,10 @@ export class AuthService {
     const code = await this.issueVerificationCode(user.id);
     try {
       await this.mailer.sendVerificationCode(user.email, user.name, code);
-    } catch (err: any) {
+    } catch {
       // No reenvio o usuário pediu o código explicitamente: falha de envio é
       // erro honesto (503), não silêncio — sem e-mail não há como verificar.
-      this.logger.error(`Failed to resend verification code to ${user.email}: ${err.message}`);
+      this.logger.error(`Failed to resend verification code for user ${user.id}.`);
       throw new ServiceUnavailableException(
         withErrorCode(
           'Não foi possível enviar o código agora. Tente novamente em instantes.',

@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -18,6 +19,7 @@ interface ChatMessage {
   model?: string;
   fallbackReason?: string;
   responseId?: string;
+  knowledgeReferences?: Array<{ kind: 'lesson' | 'entry'; id: string; title: string; version?: number }>;
 }
 
 interface ComplexityResult {
@@ -95,6 +97,7 @@ export default function AITutorPanel({ activityId, activityTitle, code, testFail
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
+    const selectedRoom = aiRooms.find((room) => room.id === selectedAiRoomId);
 
     const loadHistory = async () => {
       setIsLoadingHistory(true);
@@ -154,8 +157,6 @@ export default function AITutorPanel({ activityId, activityTitle, code, testFail
     };
   }, [activityId, activityTitle, token, selectedAiRoomId, aiRooms]);
 
-  const selectedRoom = aiRooms.find((room) => room.id === selectedAiRoomId);
-
   useEffect(() => {
     if (chatBottomRef.current && !isLoadingHistory) {
       chatBottomRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -191,7 +192,7 @@ export default function AITutorPanel({ activityId, activityTitle, code, testFail
           aiRoomId: selectedAiRoomId || undefined,
           code,
           testFailure,
-          messages: baseMessages,
+          messages: baseMessages.map(({ role, content }) => ({ role, content })),
         }),
         signal: controller.signal,
         credentials: 'include',
@@ -202,7 +203,7 @@ export default function AITutorPanel({ activityId, activityTitle, code, testFail
         const fallbackRes = await fetch(`${API_BASE}/ai/chat`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ activityId, aiRoomId: selectedAiRoomId || undefined, code, testFailure, messages: baseMessages }),
+          body: JSON.stringify({ activityId, aiRoomId: selectedAiRoomId || undefined, code, testFailure, messages: baseMessages.map(({ role, content }) => ({ role, content })) }),
           credentials: 'include',
         });
         if (fallbackRes.ok) {
@@ -226,7 +227,7 @@ export default function AITutorPanel({ activityId, activityTitle, code, testFail
       let accumulatedContent = '';
       // Sprint 22 — metadados de proveniência (evento SSE sem `chunk`,
       // emitido pela API antes do primeiro delta de conteúdo).
-      let streamSource: Pick<ChatMessage, 'source' | 'provider' | 'model' | 'fallbackReason'> | undefined;
+      let streamSource: Pick<ChatMessage, 'source' | 'provider' | 'model' | 'fallbackReason' | 'knowledgeReferences'> | undefined;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -251,6 +252,7 @@ export default function AITutorPanel({ activityId, activityTitle, code, testFail
                   provider: parsed.provider,
                   model: parsed.model,
                   fallbackReason: parsed.fallbackReason,
+                  knowledgeReferences: parsed.knowledgeReferences,
                 };
                 setChatMessages([
                   ...baseMessages,
@@ -621,10 +623,25 @@ export default function AITutorPanel({ activityId, activityTitle, code, testFail
                 Digitando resposta...
               </span>
             )}
+            {msg.role === 'assistant' && Array.isArray(msg.knowledgeReferences) && msg.knowledgeReferences.length > 0 && (
+              <div className="mt-3 border-t border-[#27272A] pt-2 text-xs">
+                <p>Referências consultadas pela tutora:</p>
+                <ul>{msg.knowledgeReferences.map((ref) => (
+                  <li key={`${ref.kind}:${ref.id}`}>
+                    <Link className="text-purple-300 underline" href={`/conhecimento?tipo=${ref.kind}&id=${encodeURIComponent(ref.id)}`}>
+                      {ref.title}{ref.version ? ` (versão ${ref.version})` : ''}
+                    </Link>
+                  </li>
+                ))}</ul>
+                <p>O link mostra a versão ativa, que pode ter mudado desde a resposta.</p>
+              </div>
+            )}
             {/* Sprint 22 — rótulo honesto de proveniência da resposta */}
             {msg.role === 'assistant' && msg.source === 'heuristic' && (
               <div style={{ marginTop: 8, fontSize: 10, color: '#FCD34D', fontFamily: 'monospace' }}>
-                ⚠ Modo offline — resposta gerada localmente (heurística), sem modelo de IA
+                {msg.fallbackReason === 'knowledge-unavailable'
+                  ? '⚠ Base de conhecimento indisponível — resposta gerada localmente (heurística), sem modelo de IA'
+                  : '⚠ Modo offline — resposta gerada localmente (heurística), sem modelo de IA'}
               </div>
             )}
             {msg.role === 'assistant' && msg.source === 'llm' && msg.model && (

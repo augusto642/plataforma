@@ -4,7 +4,7 @@
 
 - API: 21 suites / 204 testes jest verdes (~60s), coverage global 41,4% stmts / 38,1% branches / 32,2% funcs / 41,5% lines (thresholds no jest.config.js: 40/35/30/40; submissions 75/67/65/74; webhooks 84/64/80/84)
 - Coverage por módulo: evaluator 100% | admin 88-91% | runner 87% | webhooks 86% | gamification 82% | metrics 76% | cache.service 69% | users.service 64% | auth.service 62% | gitea 57% | socratic-cat 56% | ai.service 37% | 0%: line-feedback, courses, activities, talent, housekeeping, requests controllers exceto admin/webhooks | guards: roles 43%, jwt-auth 54%
-- Web: Vitest configurado (pnpm --filter @plataforma/web test) — 95 testes de game engine (88→95 após correção da Onda 2); o smoke E2E do Playwright roda no job `e2e` de `.github/workflows/ci.yml` com Postgres, Redis, migrations e seed próprios.
+- Web: Vitest configurado (pnpm --filter @plataforma/web test) — 95 testes de game engine (88→95 após correção da Onda 2); o Playwright roda no job `e2e` de `.github/workflows/ci.yml` com Postgres, Redis, migrations, seed e Piston próprios.
 
 ## Lacunas priorizadas (risco)
 
@@ -14,7 +14,7 @@
 4. roles.guard/jwt-auth guard — autorização por decorator
 5. ai line-feedback + fetch path real do LLM com LlmClient mockado
 6. webhook em HTTP-level (supertest + rawBody real) — hoje testado só em nível de controller
-7. Expandir o smoke E2E no CI para cobrir fluxos críticos; o job atual valida o smoke web com API, Postgres/Redis e seed de teste, mas não sobe Piston nem Gitea.
+7. Expandir o E2E no CI para outros fluxos críticos; a jornada de execução usa Piston, mas o job não sobe Gitea nem cobre cobrança real.
 
 ## Regras do time
 
@@ -31,6 +31,32 @@
 - O refactor de `ide/page.tsx` e `runner.service.ts` continua pendente, separado da meta de cobertura já atendida.
 
 Assinatura: orquestrador Hermes, Fase 2.
+
+## Busca de conhecimento no banco
+
+Com `DATABASE_URL` apontando para um banco PostgreSQL local de teste, execute no PowerShell:
+
+```powershell
+$env:KNOWLEDGE_DB_INTEGRATION = '1'
+pnpm --filter @plataforma/api test --runTestsByPath src/knowledge/knowledge.db.integration.spec.ts src/ai/llm/pipeline-budget.integration.spec.ts
+Remove-Item Env:\KNOWLEDGE_DB_INTEGRATION
+```
+
+A busca usa tabelas temporárias para verificar relevância antes do limite, expansão de um salto para entradas relacionadas ativas, deduplicação, versão atual ativa, exclusão de drafts, empates e parametrização; outro caso consulta as tabelas migradas e reverte a fixture. O orçamento usa as tabelas reais migradas para verificar concorrência, rollback e persistência. Use um banco isolado com nome contendo `local` ou `test` e migrations aplicadas; nunca um banco de produção. O CI cria um banco separado para esses testes. Eles não comprovam desempenho, índices ou operação com o acervo real; a integração de geração com Piston continua separada e opt-in.
+
+## Avaliação versionada da recuperação
+
+Execute `pnpm --filter @plataforma/api test --runTestsByPath src/knowledge/retrieval-evaluation.spec.ts` para avaliar o ranking lexical/tópico do acervo de arquivos aprovado. O conjunto curado `src/knowledge/evaluation/retrieval-golden.v2.json` calcula recall@3 e MRR; ao alterar o comportamento de recuperação ou os documentos relevantes, revise os casos e incremente a versão do conjunto. Os casos são perguntas de avaliação elaboradas a partir de lições existentes, não interações reais de alunos. Esse gate não mede recuperação vetorial nem fidelidade das respostas geradas.
+
+O validador `node scripts/validate-knowledge.mjs` mantém os gates editoriais estruturais e emite alertas para conteúdo aprovado sem licença/base de uso registrada ou sem revisão pedagógica humana comprovada. Para versões KMS, a procedência é versionada e revisada junto com o conteúdo; o sistema não atribui licenças automaticamente.
+
+Na IDE, `GET /knowledge/context` usa autenticação padrão e recebe até 20 tópicos da atividade. Retorna até três resumos de lições aprovadas e três de versões atuais ativas, com identificação das fontes; não retorna exemplos ou trechos Markdown. A tutora e a geração de trilhas continuam usando o mesmo contexto aprovado. A ausência de tópicos impede a consulta e a indisponibilidade da base é apresentada ao aluno.
+
+## Jornada E2E com executor real
+
+O job `e2e` inicia um Piston descartável com gateway autenticado e runtimes instalados, além da API, web, PostgreSQL e Redis. `student-journey.spec.ts` cria um aluno novo em cada tentativa, matricula-o em um curso semeado e verifica prática no Piston, avaliação reprovada sem progresso, aprovação, XP e progresso persistido na API e na interface. O teste só é habilitado com `E2E_REAL_RUNNER=true`; o CI define essa variável e falha se o executor não funcionar. Localmente, habilite-a apenas apontando a API e o Playwright para uma instalação de teste com banco e serviços descartáveis, após aplicar migrations e seed. Com o worker Compose fornecido, defina `PISTON_TIMEOUT_MS=5000` na API para respeitar os limites do executor. Os demais testes Playwright podem rodar sem o executor.
+
+Esse gate não comprova o isolamento de produção, a indisponibilidade do executor ou o funcionamento de Gitea e pagamentos. O Piston do teste requer um contêiner privilegiado e deve rodar em host efêmero isolado; não use serviços ou bancos de outros projetos.
 
 ## Evidência de habilidades (teste local)
 

@@ -142,6 +142,7 @@ export class AiController {
         provider?: string;
         model?: string;
         fallbackReason?: string;
+        knowledgeReferences?: Array<{ kind: 'lesson' | 'entry'; id: string; title: string; version?: number }>;
       }) => {
         res.write(`data: ${JSON.stringify(info)}\n\n`);
       };
@@ -168,7 +169,6 @@ export class AiController {
   @Post('complexity-analysis')
   analyzeComplexity(
     @Body() dto: ComplexityAnalysisDto,
-    @CurrentUser() user: JwtPayload,
   ) {
     return this.ai.analyzeComplexity(dto.code, dto.activityId);
   }

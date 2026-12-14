@@ -143,7 +143,7 @@ export class JobPostingService {
     if (skills.length === 0) {
       throw new BadRequestException('Informe ao menos uma skill');
     }
-    return { title: dto.title.trim(), skills, level: dto.level, postedAt, expiresAt, source };
+    return { title: dto.title.trim(), skills, level: dto.level, postedAt, expiresAt, source, externalUrl: dto.externalUrl ?? null };
   }
 
   /** Rota admin: publica vaga agregada (a aprovação é a própria rota admin). */

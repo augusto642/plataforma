@@ -25,6 +25,8 @@ import { TrackFooter, TrackTopbar } from '../components/track-chrome';
 import { StudentSidebar } from '../../../components/StudentSidebar';
 import { useSidebar } from '../../../context/SidebarContext';
 import { SkillEvidence } from './SkillEvidence';
+import { PersonalizedRecommendations } from './PersonalizedRecommendations';
+import { PersonalizedPlan } from '../PersonalizedPlan';
 
 // Central 216 (F1) — rota "Trilha Sugerida" (mobile + desktop num só
 // layout responsivo), no visual do protótipo Stitch v2
@@ -447,6 +449,8 @@ export default function TrilhaSugeridaPage() {
               </ul>
             </div>
           )}
+          <PersonalizedPlan key={JSON.stringify([investigation.completedAt, investigation.profilePreferences])} />
+          <PersonalizedRecommendations key={JSON.stringify([investigation.completedAt, investigation.marketSkillEvidence, investigation.profilePreferences])} />
           <SkillEvidence key={JSON.stringify([investigation.completedAt, investigation.marketSkillEvidence])} />
           {investigation.basis === 'profile-only' && (
             <p className="text-xs text-zinc-500 mb-8">

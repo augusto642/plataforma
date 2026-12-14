@@ -48,7 +48,7 @@ export class MailerService {
       // Modo desenvolvimento EXPLÍCITO: o código aparece no log do servidor
       // para permitir o fluxo sem SMTP. Nunca usar em produção.
       this.logger.log(
-        `[DEV-ONLY MAILER] Código de verificação para ${email}: ${code} (válido por 15 minutos; este log só existe com MAILER_PROVIDER=log fora de produção)`,
+        `[DEV-ONLY MAILER] Código de verificação: ${code} (válido por 15 minutos; este log só existe com MAILER_PROVIDER=log fora de produção)`,
       );
       return;
     }
@@ -68,7 +68,7 @@ export class MailerService {
         `<p>Seu código de confirmação da Nexus Code é: <strong style="font-size: 20px; letter-spacing: 4px;">${code}</strong></p>` +
         `<p>Ele vale por 15 minutos. Se você não criou uma conta, ignore este e-mail.</p>`,
     });
-    this.logger.log(`Verification code e-mail sent to ${email} via SMTP.`);
+    this.logger.log('Verification code e-mail sent via SMTP.');
   }
 
   /**
@@ -87,7 +87,7 @@ export class MailerService {
         );
       }
       this.logger.log(
-        `[DEV-ONLY MAILER] Trilha pronta para ${email} (${trackName}); este log só existe com MAILER_PROVIDER=log fora de produção`,
+        `[DEV-ONLY MAILER] Notificação de trilha pronta; este log só existe com MAILER_PROVIDER=log fora de produção`,
       );
       return;
     }
@@ -107,7 +107,7 @@ export class MailerService {
         `<p>Sua trilha personalizada está pronta: <strong>${trackName}</strong>.</p>` +
         `<p>Entre na plataforma para ver a sugestão e começar.</p>`,
     });
-    this.logger.log(`Track-ready e-mail sent to ${email} via SMTP.`);
+    this.logger.log('Track-ready e-mail sent via SMTP.');
   }
 
   assertPasswordResetAvailable(): void {

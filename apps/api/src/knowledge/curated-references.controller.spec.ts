@@ -1,9 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { CuratedReferencesController } from './curated-references.controller';
+import { CuratedReferencesController, CuratedReferencesService } from './curated-references.controller';
 
 describe('curated reference search', () => {
   const findMany = jest.fn();
-  const controller = new CuratedReferencesController({ knowledgeCurationCandidate: { findMany } } as never);
+  const controller = new CuratedReferencesController(new CuratedReferencesService({ knowledgeCurationCandidate: { findMany } } as never));
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -16,8 +16,11 @@ describe('curated reference search', () => {
     expect(result.map((item) => item.id)).toEqual(['b', 'a']);
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
-        status: 'published', topics: { hasSome: ['loops', 'funcoes'] },
-        reference: expect.objectContaining({ status: 'approved', license: { not: null } }),
+        status: 'published', publishedAt: { not: null }, publishedBy: { not: null },
+        topics: { hasSome: ['loops', 'funcoes'] },
+        reference: expect.objectContaining({
+          status: 'approved', reviewedAt: { not: null }, reviewedBy: { not: null }, license: { not: null },
+        }),
       }),
     }));
   });
@@ -25,5 +28,35 @@ describe('curated reference search', () => {
   it('rejects invalid topics before querying', async () => {
     await expect(controller.search('loops,../bad')).rejects.toBeInstanceOf(BadRequestException);
     expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('filters repositories before applying the published and reviewed result limit', async () => {
+    findMany.mockResolvedValue([]);
+    const service = new CuratedReferencesService({ knowledgeCurationCandidate: { findMany } } as never);
+    await service.search(['funcoes'], 'repository');
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        status: 'published',
+        reference: expect.objectContaining({
+          kind: 'repository', status: 'approved', reviewedAt: { not: null }, reviewedBy: { not: null }, license: { not: null },
+        }),
+      }),
+    }));
+  });
+
+  it('retorna somente referência de repositório publicada e revisada', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 'candidate', reference: { title: 'Projeto', url: 'https://github.com/org/app', license: 'MIT' },
+    });
+    const service = new CuratedReferencesService({ knowledgeCurationCandidate: { findFirst } } as never);
+    await expect(service.findPublished('candidate')).resolves.toEqual({
+      id: 'candidate', title: 'Projeto', url: 'https://github.com/org/app', license: 'MIT',
+    });
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({
+      status: 'published', publishedAt: { not: null }, publishedBy: { not: null },
+      reference: expect.objectContaining({ kind: 'repository', status: 'approved', reviewedAt: { not: null }, reviewedBy: { not: null } }),
+    }) }));
+    findFirst.mockResolvedValue(null);
+    await expect(service.findPublished('candidate')).rejects.toThrow('indisponível');
   });
 });

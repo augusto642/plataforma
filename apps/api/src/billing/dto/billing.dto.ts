@@ -1,6 +1,7 @@
 import { IsEnum, IsIn, IsOptional, IsString } from 'class-validator';
 import { Plan } from '@prisma/client';
 import type { BillingCycle } from '../billing-provider.interface';
+import { AdminListQueryDto } from '../../common/dto/admin-list-query.dto';
 
 export class CreateCheckoutDto {
   /** Só `pro` é comprável hoje; `career` é rejeitado com 409 (sem preço). */
@@ -22,7 +23,7 @@ export class SimulatePaymentDto {
   sessionId!: string;
 }
 
-export class ListSubscriptionsQueryDto {
+export class ListSubscriptionsQueryDto extends AdminListQueryDto {
   @IsOptional()
   @IsEnum(['trialing', 'active', 'past_due', 'canceled', 'expired'])
   status?: string;

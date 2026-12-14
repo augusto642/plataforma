@@ -169,7 +169,7 @@ export class KnowledgeReferencesService {
     });
   }
 
-  async requestResearchDraft(id: string, adminId: string) {
+  async requestResearchDraft(id: string, adminId: string, inspection?: { contentProcessingAuthorized: boolean }) {
     return this.prisma.$transaction(async (tx) => {
       const candidate = await tx.knowledgeCurationCandidate.findUnique({
         where: { id }, include: { reference: true },
@@ -180,8 +180,9 @@ export class KnowledgeReferencesService {
       }
       await tx.adminAuditEvent.create({
         data: {
-          adminId, action: 'knowledge.curation.research_requested',
+          adminId, action: inspection ? 'knowledge.curation.inspection_requested' : 'knowledge.curation.research_requested',
           targetType: 'knowledge-curation', targetId: id,
+          ...(inspection ? { newValue: inspection.contentProcessingAuthorized ? 'manifest-authorized' : 'metadata-only' } : {}),
         },
       });
       return candidate;

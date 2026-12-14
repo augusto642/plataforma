@@ -152,7 +152,6 @@ export class SocraticCatService {
    */
   private generateHeuristicCatHint(dto: SocraticCatHintDto, hintLevel: 1 | 2 | 3): SocraticCatResult {
     const error = (dto.errorMessage || '').toLowerCase();
-    const code = (dto.code || '').toLowerCase();
     const starter = dto.starterName || 'seu monstrinho';
 
     // 1. Caso de Loop Infinito / Timeout (The Infinite Loop Drake)

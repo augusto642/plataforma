@@ -19,7 +19,7 @@ import { validateKnowledge, realTestExpressions, assertGeneratedActivitySeedable
 import { kmsPaths, loadEntries } from '../kms-lib.mjs';
 import { approveVersion, applyReview, syncResearchFromDb } from '../kms-apply.mjs';
 import { writeReviewItem } from '../kms-merge.mjs';
-import { changelogPayloadsEqual } from '../import-knowledge.mjs';
+import { assertKmsEntryUpdateAllowed, changelogPayloadsEqual } from '../import-knowledge.mjs';
 import {
   buildTrackSkeleton, deriveTrackProgress, exerciseFloor, filterJobSamples,
   generateIncrementalSegment, planFreshResearch, slugify, summarizeResearchJobs,
@@ -258,6 +258,11 @@ test('D2: upsert de changelog compara payload (mesmo seq, payload diferente ⇒ 
   assert.equal(changelogPayloadsEqual(dbAdmin, file), false); // colisão de seq reproduzida pelo QA2
 });
 
+test('importação não sobrescreve metadados KMS quando o banco é a fonte configurada', () => {
+  assert.throws(() => assertKmsEntryUpdateAllowed('funcoes', 'db'), /importação recusada/);
+  assert.doesNotThrow(() => assertKmsEntryUpdateAllowed('funcoes', 'file'));
+});
+
 test('D4: realTestExpressions com hiddenTests não-string dá erro claro; gate lista a falha, não aborta', () => {
   assert.throws(() => realTestExpressions('assert x', []), /hiddenTests deve ser string \(recebido array\)/);
   const problems = assertGeneratedActivitySeedable({ testCode: 'assert x', hiddenTests: [], referenceSolution: 'def f(): pass' });
@@ -294,19 +299,16 @@ test('R4: teto diário pausa sem furar cota; ledger sem userId; lote default 10'
   assert.ok(!('userId' in JSON.parse(lines[0])));
 });
 
-test('R4 (complemento): knowledge-extract com teto esgotado PAUSA (exit 0) antes de Q1; sem teto, segue fail-closed Q1 (exit 2)', () => {
+test('R4: orçamento legado não produz sucesso nem evita a validação de credenciais da extração', () => {
   const dir = mkdtempSync(join(tmpdir(), 'extract-budget-'));
-  const paused = execFileSync('node', ['scripts/knowledge-extract.mjs'], {
-    cwd: REPO_ROOT, encoding: 'utf8',
-    env: { ...process.env, PIPELINE_BUDGET_DIR: dir, PIPELINE_LLM_DAILY_CAP: '0' },
-  });
-  assert.match(paused, /PAUSADO — orçamento do pipeline esgotado/);
+  writeFileSync(join(dir, 'pipeline-budget.json'), JSON.stringify({ date: new Date().toISOString().slice(0, 10), used: 200, cap: 200 }));
   const q1 = spawnSync('node', ['scripts/knowledge-extract.mjs'], {
     cwd: REPO_ROOT, encoding: 'utf8',
-    env: { ...process.env, PIPELINE_BUDGET_DIR: dir, GOOGLE_DRIVE_CREDENTIALS: '' },
+    env: { ...process.env, PIPELINE_BUDGET_DIR: dir, PIPELINE_LLM_DAILY_CAP: '0', GOOGLE_DRIVE_CREDENTIALS: '' },
   });
   assert.equal(q1.status, 2);
   assert.match(q1.stderr, /BLOQUEADOR Q1/);
+  assert.doesNotMatch(q1.stdout, /PAUSADO/);
 });
 
 // ---------- Gates 10–11 no validador ----------

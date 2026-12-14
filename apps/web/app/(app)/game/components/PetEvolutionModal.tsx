@@ -28,7 +28,7 @@ export const PetEvolutionModal: React.FC = () => {
     if (isOpen) {
       void audio.playVictory();
     }
-  }, [isOpen]);
+  }, [isOpen, audio]);
 
   if (!isOpen || !details) return null;
 

@@ -1,4 +1,4 @@
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 // M14 (Lote 4) — tetos de tamanho: `code` e `errorMessage` alimentam o
 // LLM de dicas; sem limite, viram custo e DoS.
